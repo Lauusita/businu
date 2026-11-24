@@ -99,7 +99,6 @@ public class InfraestructuraServicio {
     @Transactional
     public RegistroInfraestructuraResponse comunicarSupervisor(UUID id, ComunicarSupervisorRequest r, UUID usuarioId) {
         Personal supervisor = buscarPersonal(usuarioId);
-        exigirRol(supervisor, Rol.SUPERVISOR);
         RegistroInfraestructura reg = buscar(id);
         reg.comunicarSupervisor(r.fecha() != null ? r.fecha() : Instant.now(), r.medio(), r.referencia(), supervisor);
         return toResponse(reg);
