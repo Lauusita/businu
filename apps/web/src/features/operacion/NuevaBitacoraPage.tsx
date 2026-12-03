@@ -18,7 +18,7 @@ import { useEmbarcaciones, useMotores, useTripulacionDisponible } from '../../ho
 import { viajesService } from '../../services/modules/viajes.service'
 import type { CrearOperacionRequest, VerificacionPrevia } from '../../types/api'
 import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, NIVEL_RIO, ROL, opciones,
+  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, NIVEL_RIO, ROL, TERMINALES, opciones,
   type CondicionClimatica, type Embarcaderos, type EstadoNave, type NivelRio,
 } from '../../types/enums'
 import { ahoraLocal, decimal, instanteSiCambio, localAInstant } from '../../utils/formato'
@@ -225,15 +225,27 @@ export function NuevaBitacoraPage() {
           </Seccion>
 
           <Seccion n={3} titulo="Recorrido" subtitulo="Las paradas intermedias se registran desde el detalle del viaje">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo etiqueta="Embarcadero de origen" obligatorio error={err('origen')}>
-                {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(EMBARCADERO)} value={origen} onChange={(e) => setOrigen(e.target.value as Embarcaderos)} />}
-              </Campo>
-              <Campo etiqueta="Embarcadero de destino" obligatorio error={err('destino')}>
-                {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(EMBARCADERO)} value={destino} onChange={(e) => setDestino(e.target.value as Embarcaderos)} />}
-              </Campo>
-            </div>
-          </Seccion>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo etiqueta="Embarcadero de origen" obligatorio error={err('origen')}>
+              {(p) => (
+                <Selector {...p} vacio="Seleccione…" value={origen}
+                  opciones={TERMINALES.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
+                  onChange={(e) => {
+                    const o = e.target.value as Embarcaderos
+                    setOrigen(o)
+                    setDestino(TERMINALES.find((x) => x !== o) ?? '')
+                  }} />
+              )}
+            </Campo>
+            <Campo etiqueta="Embarcadero de destino" obligatorio error={err('destino')}>
+              {(p) => (
+                <Selector {...p} vacio="Seleccione…" value={destino}
+                  opciones={TERMINALES.filter((x) => x !== origen).map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
+                  onChange={(e) => setDestino(e.target.value as Embarcaderos)} />
+              )}
+            </Campo>
+          </div>
+        </Seccion>
 
           <Seccion n={4} titulo="Verificación previa a la navegación" subtitulo="Estado general de la embarcación y puntos de control antes de zarpar">
             <div className="flex flex-wrap items-center gap-3">

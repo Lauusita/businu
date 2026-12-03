@@ -393,6 +393,7 @@ export interface CrearRegistroInfraRequest {
 }
 export interface RegistroInfraResponse {
   id: UUID
+  rol: Rol
   fechaHora: Instant
   embarcadero?: Embarcaderos
   ayuda?: AyudaResumen

@@ -174,11 +174,11 @@ export function MantenimientoPage() {
               <Campo etiqueta="Ejecutado por" opcional ayuda="Taller o técnico externo">{(p) => <Entrada {...p} maxLength={150} value={ejecutadoPor} onChange={(ev) => setEjecutadoPor(ev.target.value)} />}</Campo>
               <Campo etiqueta="Costo de mano de obra" opcional>{(p) => <Entrada {...p} type="number" min={0} step="1" sufijo="COP" value={manoObra} onChange={(ev) => setManoObra(ev.target.value)} />}</Campo>
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
               <span className="etiqueta">Repuestos e insumos</span>
               {repuestos.length === 0 && <p className="m-0 text-[13px] text-texto-2">No aplica / ninguno.</p>}
               {repuestos.map((r, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[1.4fr_1.2fr_0.6fr_0.6fr_0.8fr_auto] items-start p-3 rounded-[12px] bg-fondo">
+                <div key={i} className="grid-2 col-span-3 gap-2 sm:grid-cols-[1.4fr_1.2fr_0.6fr_0.6fr_0.8fr_auto] items-start p-3 rounded-[12px] bg-fondo">
                   <Selector aria-label="Repuesto o insumo" vacio="Elemento…" opciones={opciones(REPUESTO)} value={r.item} onChange={(ev) => setRepuestos((l) => l.map((x, j) => (j === i ? { ...x, item: ev.target.value as RepuestoInsumo } : x)))} />
                   <Entrada aria-label="Descripción" placeholder={r.item === 'OTRO' ? 'Descripción (obligatoria)' : 'Descripción'} maxLength={200} value={r.descripcion} onChange={(ev) => setRepuestos((l) => l.map((x, j) => (j === i ? { ...x, descripcion: ev.target.value } : x)))} />
                   <Entrada aria-label="Cantidad" type="number" min={0} step="0.01" placeholder="Cant." value={r.cantidad} onChange={(ev) => setRepuestos((l) => l.map((x, j) => (j === i ? { ...x, cantidad: ev.target.value } : x)))} />

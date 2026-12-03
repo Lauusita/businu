@@ -74,7 +74,7 @@ export function DialogoFinalizar({ op, abierto, onCerrar }: Props) {
   return (
     <Modal abierto={abierto} onCerrar={onCerrar} titulo="Finalizar viaje" subtitulo="Registre la llegada al destino y el horómetro de cada motor."
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={enviar}>Finalizar viaje</Boton></>}>
-      {op.totalUsuariosTransportados === 0 && <Alerta tono="aviso">El viaje aún no tiene usuarios registrados: el backend no permite finalizarlo sin pasajeros.</Alerta>}
+      {op.totalUsuariosTransportados === 0 && <Alerta tono="aviso">No es posible finalizar el viaje si el recorrido aún no tiene usuarios registrados.</Alerta>}
       <Campo etiqueta="Hora de llegada" obligatorio error={intentado ? errorFin : undefined}>
         {(p) => <Entrada {...p} type="datetime-local" value={fin} max={ahoraLocal()} onChange={(e) => setFin(e.target.value)} />}
       </Campo>

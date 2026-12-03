@@ -65,6 +65,11 @@ export const sumarMes = (ym: string, n: number) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
+export const mesMayorQue = (a: string, b: string) => {
+  const [aa, am] = a.split('-').map(Number)
+  const [ba, bm] = b.split('-').map(Number)
+  return aa > ba || (aa === ba && am > bm)
+}
 /** Valor para <input type="datetime-local"> con la hora actual de Bogotá. */
 export const ahoraLocal = () => {
   const p = partesBogota()

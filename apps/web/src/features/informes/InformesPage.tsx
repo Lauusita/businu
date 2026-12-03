@@ -7,7 +7,7 @@ import { Cargando, ErrorCarga, ErrorFormulario } from '../../components/feedback
 import { useAvisos } from '../../components/feedback/avisos-context'
 import { Alerta } from '../../components/ui/Alerta'
 import { Boton } from '../../components/ui/Boton'
-import { AreaTexto, Campo, Entrada, Selector } from '../../components/ui/Campo'
+import { AreaTexto, Campo, Selector } from '../../components/ui/Campo'
 import { cn } from '../../components/ui/cn'
 import { Insignia } from '../../components/ui/Insignia'
 import { Confirmacion } from '../../components/ui/Modal'
@@ -16,11 +16,11 @@ import { informesService } from '../../services/modules/informes.service'
 import type { InformeMensualResponse } from '../../types/api'
 import { CONJUNTO_EXPORTACION, ESTADO_INFORME, opciones, type ConjuntoExportacion } from '../../types/enums'
 import { guardarArchivo } from '../../utils/descargas'
-import { decimal, entero, fechaHora, mesActual, mesLargo, sumarMes } from '../../utils/formato'
+import { decimal, entero, fechaHora, mesActual, mesLargo, mesMayorQue, sumarMes } from '../../utils/formato'
 import { DialogoExportar } from './BotonExportar'
 
 /** Plazo de ejecución: 5 meses, un informe por mes (numeral 4.7). Se listan el mes actual y los cuatro anteriores. */
-const MESES = Array.from({ length: 5 }, (_, i) => sumarMes(mesActual(), -i))
+const MESES = Array.from({ length: 5 }, (_, i) => sumarMes(mesActual(), i))
 type Texto = 'resumenActividades' | 'conclusiones' | 'recomendaciones' | 'otrosDocumentos'
 const TEXTOS: { clave: Texto; titulo: string }[] = [
   { clave: 'resumenActividades', titulo: 'Resumen de las actividades desarrolladas' },
@@ -32,7 +32,7 @@ const TEXTOS: { clave: Texto; titulo: string }[] = [
 /** Plantilla 22 · Informes mensuales de operación (GET/PUT /informes/mensual/{mes}) y exportaciones. */
 export function InformesPage() {
   const [mes, setMes] = useState(mesActual())
-  const [otroMes, setOtroMes] = useState('')
+  // const [otroMes, setOtroMes] = useState('')
   const q = useQuery({ queryKey: ['informe', mes], queryFn: () => informesService.obtener(mes) })
   return (
     <Pagina titulo="Informes mensuales de operación" migas={[{ etiqueta: 'Informes y reportes' }]}
@@ -43,7 +43,7 @@ export function InformesPage() {
           <ul className="m-0 p-0 list-none flex flex-col gap-2">
             {MESES.map((m) => (
               <li key={m}>
-                <button type="button" onClick={() => setMes(m)} aria-pressed={mes === m}
+                <button disabled={mesMayorQue(m, mesActual())} type="button" onClick={() => setMes(m)} aria-pressed={mes === m}
                   className={cn('w-full text-left rounded-[14px] border-2 px-3.5 py-3 cursor-pointer capitalize', mes === m ? 'border-azul bg-azul-suave' : 'border-borde hover:border-azul-claro')}>
                   <b className="text-[14px]">{mesLargo(m)}</b>
                   {m === mesActual() && <span className="block text-[12px] text-texto-2 normal-case">Mes en curso</span>}
@@ -51,7 +51,8 @@ export function InformesPage() {
               </li>
             ))}
           </ul>
-          <Campo etiqueta="Otro mes">{(p) => <Entrada {...p} type="month" max={mesActual()} value={otroMes} onChange={(e) => { setOtroMes(e.target.value); if (e.target.value) setMes(e.target.value) }} />}</Campo>
+          {/* desactivado temporalmente */}
+          {/* <Campo etiqueta="Otro mes">{(p) => <Entrada {...p} type="month" max={mesActual()} value={otroMes} onChange={(e) => { setOtroMes(e.target.value); if (e.target.value) setMes(e.target.value) }} />}</Campo> */}
           <Alerta tono="dorado">Plazo de ejecución: 5 meses. Un informe mensual al supervisor del contrato (numeral 4.7).</Alerta>
         </Tarjeta>
         {q.isLoading ? <Tarjeta><Cargando alto={320} /></Tarjeta> : q.error || !q.data ? <Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta> : <Informe key={mes + q.data.estado} inf={q.data} />}

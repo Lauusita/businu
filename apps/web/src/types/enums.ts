@@ -118,6 +118,8 @@ export const CONDICION_MECANICA: Record<CondicionMecanica, string> = {
 export const condicionDesdeDescripcion = (descripcion: string): CondicionMecanica | undefined =>
   (Object.keys(CONDICION_MECANICA) as CondicionMecanica[]).find((k) => CONDICION_MECANICA[k] === descripcion)
 
+export const TERMINALES: Embarcaderos[] = ['RANCHO_GRANDE', 'CENTRO_VERDE' /* … */]
+
 export type Severidad = 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA'
 export const SEVERIDAD: Record<Severidad, string> = { BAJA: 'Baja', MEDIA: 'Media', ALTA: 'Alta', CRITICA: 'Crítica' }
 
@@ -316,13 +318,14 @@ export const ENTIDAD_COMPETENTE: Record<EntidadCompetente, string> = {
   AUTORIDAD_COMPETENTE: 'Autoridad competente',
 }
 
-export type MedioComunicacion = 'CORREO_ELECTRONICO' | 'OFICIO' | 'WHATSAPP' | 'LLAMADA' | 'REUNION'
+//  | 'OFICIO' | 'WHATSAPP' | 'LLAMADA' | 'REUNION'
+export type MedioComunicacion = 'CORREO_ELECTRONICO'
 export const MEDIO_COMUNICACION: Record<MedioComunicacion, string> = {
-  CORREO_ELECTRONICO: 'Correo electrónico',
-  OFICIO: 'Oficio',
-  WHATSAPP: 'WhatsApp',
-  LLAMADA: 'Llamada',
-  REUNION: 'Reunión',
+  CORREO_ELECTRONICO: 'Correo electrónico'
+  // OFICIO: 'Oficio',
+  // WHATSAPP: 'WhatsApp',
+  // LLAMADA: 'Llamada',
+  // REUNION: 'Reunión',
 }
 
 export type EstructuraAyuda =

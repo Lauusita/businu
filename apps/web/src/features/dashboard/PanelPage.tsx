@@ -70,7 +70,7 @@ export function PanelPage() {
       descripcion={<>Resumen de la operación piloto · {fechaLarga(new Date().toISOString())}</>}
       acciones={<Segmentado etiqueta="Periodo" opciones={PERIODOS} valor={periodo} onCambio={setPeriodo} />}
     >
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
         {esSupervisor && (
           <>
             <Kpi icono={<Route />} cifra={entero(consolidado.data?.viajes)} etiqueta={`Viajes ${PERIODO_TEXTO[periodo]}`} cargando={consolidado.isLoading}
@@ -90,7 +90,7 @@ export function PanelPage() {
         )}
       </div>
 
-      <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
+      <div className="grid  gap-5 items-start">
         {esSupervisor ? (
           <PasajerosPorDia general={consolidado.data} betanci={betanci.data} yapel={yapel.data} cargando={consolidado.isLoading} error={consolidado.error} periodo={periodo} />
         ) : (
@@ -99,7 +99,7 @@ export function PanelPage() {
         <EstadoEmbarcaciones />
       </div>
 
-      <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
+      <div className="grid  gap-5 items-start">
         <Tarjeta>
           <EncabezadoTarjeta
             titulo="Recorrido operativo"
@@ -115,7 +115,7 @@ export function PanelPage() {
         <AlertasPanel />
       </div>
 
-      <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
+      <div className="grid gap-5 items-start">
         {esSupervisor ? <PasajerosPorHora datos={hoy.data} cargando={hoy.isLoading} error={hoy.error} /> : <span className="hidden xl:block" />}
         <ActividadReciente />
       </div>
