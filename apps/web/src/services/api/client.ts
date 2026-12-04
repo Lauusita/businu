@@ -7,10 +7,6 @@ import { sesion } from './sesion'
 // export const API_URL = 'http://localhost:3000'
 export let API_URL ='https://bu-89817a03a2f94a11b1e4e14a5fba7bf1.ecs.us-east-2.on.aws'
 
-/**
- * Error normalizado de la API. El backend responde ProblemDetail (RFC 9457):
- * { status, detail, errors?: { campo: mensaje } }.
- */
 export class ApiError extends Error {
   readonly status: number
   readonly errores: Record<string, string>

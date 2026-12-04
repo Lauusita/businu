@@ -341,6 +341,27 @@ export const ESTRUCTURA_AYUDA: Record<EstructuraAyuda, string> = {
   OTRA: 'Otra',
 }
 
+export const PREFIJO_AYUDA: Record<EstructuraAyuda, string> = {
+  BOYA: 'B',
+  BALIZA: 'BZ',
+  FARO: 'F',
+  LUZ_SECTOR: 'LS',
+  ENFILACION: 'EN',
+  SENALIZACION_PUENTE: 'SP',
+  MARCA_AUXILIAR: 'MA',
+  OTRA: 'OT',
+}
+
+export function siguienteCodigo(estructura: EstructuraAyuda, existentes: string[]): string {
+  const prefijo = PREFIJO_AYUDA[estructura]
+  const patron = new RegExp(`^${prefijo}-(\\d+)$`)
+  const mayor = existentes.reduce((max, c) => {
+    const n = patron.exec(c.toUpperCase())
+    return n ? Math.max(max, Number(n[1])) : max
+  }, 0)
+  return `${prefijo}-${String(mayor + 1).padStart(2, '0')}`
+}
+
 export type ColorLuz = 'BLANCA' | 'ROJA' | 'VERDE' | 'AMARILLA' | 'AZUL_AMARILLA'
 export const COLOR_LUZ: Record<ColorLuz, string> = {
   BLANCA: 'Blanca',

@@ -16,6 +16,7 @@ import { infraestructuraService } from '../../services/modules/infraestructura.s
 import type { AyudaResumen, CrearAyudaRequest } from '../../types/api'
 import {
   COLOR_LUZ, EMBARCADERO, ESTRUCTURA_AYUDA, FUNCION_MARCA, opciones,
+  siguienteCodigo,
   type ColorLuz, type Embarcaderos, type EstructuraAyuda, type FuncionMarca,
 } from '../../types/enums'
 import { fecha, porcentaje } from '../../utils/formato'
@@ -126,8 +127,21 @@ function DialogoCrearAyuda({ onCerrar }: { onCerrar: () => void }) {
   const poner = <K extends keyof CrearAyudaRequest>(k: K, v: CrearAyudaRequest[K]) => setD((x) => ({ ...x, [k]: v }))
   const exigido = d.funcion ? FUNCION_MARCA[d.funcion].color : null
 
+  const elegirEstructura = (estructura: EstructuraAyuda) => {
+  setD((x) => ({
+    ...x,
+    estructura,
+    codigo: codigoManual && x.codigo?.trim() ? x.codigo : siguienteCodigo(estructura, (ayudas.data ?? []).map((a) => a.codigo)),
+  }))
+}
+
+  const [codigoManual, setCodigoManual] = useState(false)
+  const ayudas = useAyudas()
+
   const errores: Record<string, string> = {}
   if (!d.codigo?.trim()) errores.codigo = 'Escriba el código (p. ej. B-07)'
+  else if ((ayudas.data ?? []).some((a) => a.codigo.toUpperCase() === d.codigo!.trim().toUpperCase())) errores.codigo = 'Ya existe una ayuda con ese código'
+  
   if (!d.estructura) errores.estructura = 'Seleccione la estructura'
   if (!d.funcion) errores.funcion = 'Seleccione la función'
   if (d.estructura === 'OTRA' && !d.descripcion?.trim()) errores.descripcion = 'Describa la estructura'
@@ -156,9 +170,17 @@ function DialogoCrearAyuda({ onCerrar }: { onCerrar: () => void }) {
     <Modal abierto onCerrar={onCerrar} titulo="Agregar ayuda a la navegación" ancho="lg"
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={() => { setIntentado(true); if (!Object.keys(errores).length) m.mutate() }}>Registrar ayuda</Boton></>}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Campo etiqueta="Código" obligatorio error={e('codigo')}>{(p) => <Entrada {...p} maxLength={20} value={d.codigo ?? ''} onChange={(ev) => poner('codigo', ev.target.value)} />}</Campo>
-        <Campo etiqueta="Estructura" obligatorio error={e('estructura')}>{(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(ESTRUCTURA_AYUDA)} value={d.estructura ?? ''} onChange={(ev) => poner('estructura', ev.target.value as EstructuraAyuda)} />}</Campo>
+        <Campo etiqueta="Estructura" obligatorio error={e('estructura')}>
+          {(p) => <Selector {...p}  opciones={opciones(ESTRUCTURA_AYUDA)} value={d.estructura ?? ''} onChange={(ev) => elegirEstructura(ev.target.value as EstructuraAyuda)} />}
+        </Campo>
+
+        <Campo etiqueta="Código" obligatorio ayuda={d.estructura && !codigoManual ? 'Sugerido; puede cambiarlo' : undefined} error={e('codigo')}>
+          {(p) => <Entrada {...p} maxLength={20} placeholder={d.estructura ? undefined : 'Elija la estructura'} value={d.codigo ?? ''}
+            onChange={(ev) => { setCodigoManual(true); poner('codigo', ev.target.value.toUpperCase()) }} />}
+        </Campo>
+        
         <Campo etiqueta="Función" obligatorio error={e('funcion')}>
+
           {(p) => <Selector {...p} vacio="Seleccione…" opciones={(Object.keys(FUNCION_MARCA) as FuncionMarca[]).map((f) => ({ valor: f, etiqueta: FUNCION_MARCA[f].etiqueta }))} value={d.funcion ?? ''} onChange={(ev) => poner('funcion', ev.target.value as FuncionMarca)} />}
         </Campo>
       </div>

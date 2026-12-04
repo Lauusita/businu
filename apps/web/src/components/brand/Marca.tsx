@@ -1,11 +1,14 @@
 import { cn } from '../ui/cn'
 
 /** Logotipo: Irish Grover, +7 % de espaciado, dorado sobre azul noche. */
-export function Logo({ tamano = 40, className }: { tamano?: number; className?: string }) {
+export function Logo({ tamano = 100, className, login = true }: { tamano?: number; className?: string; login?: boolean }) {
   return (
-    <span className={cn('font-logo tracking-[.07em] leading-[1.1] text-dorado', className)} style={{ fontSize: tamano }}>
-      Businú
-    </span>
+    <a href={login ? "/login": "/"}>
+      <img src={login ? "/logo_azul.png" : "/logo_amarillo.png"} width={tamano} height={tamano} className={className}/>
+    </a>
+    // <span className={cn('font-logo tracking-[.07em] leading-[1.1] text-dorado', className)} style={{ fontSize: tamano }}>
+    //   Businú
+    // </span>
   )
 }
 

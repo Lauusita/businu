@@ -15,9 +15,8 @@ export function MenuLateral({ onNavegar }: { onNavegar?: () => void }) {
 
   return (
     <nav aria-label="Navegación principal" className="h-full w-[264px] bg-noche flex flex-col gap-1 pt-7 pb-5 px-4 overflow-y-auto">
-      <div className="px-2.5 pb-[18px] flex flex-col gap-0.5">
-        <Logo tamano={40} />
-        <span className="text-[12px] text-white/60">Transporte fluvial · Montería</span>
+      <div className="px-2.5 pb-4 flex flex-col gap-0.5">
+        <Logo tamano={150} login={false} />
       </div>
       <div className="h-px bg-white/12" />
       {MENU.map((g) => {
@@ -58,6 +57,7 @@ export function MenuLateral({ onNavegar }: { onNavegar?: () => void }) {
         <p className="m-0 mt-1 text-[12px] text-white/85">Lunes a domingo · 5:00 a. m. – 9:00 p. m.</p>
       </div>
       <Ondas className="mt-3 h-7" />
+      <img src="/logo_estribor.png" width="200px" alt="" />
     </nav>
   )
 }

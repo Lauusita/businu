@@ -5,13 +5,13 @@ import { IlustracionEmbarcacion, Logo } from '../../components/brand/Marca'
 /** Plantilla 01: panel amarillo institucional a la izquierda y formulario a la derecha. */
 export function MarcoAcceso({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen grid lg:grid-cols-[minmax(0,740px)_1fr] bg-white">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[minmax(0,740px)_1fr] bg-white">
       <aside className="bg-dorado px-8 sm:px-16 py-10 flex flex-col gap-8 relative overflow-hidden">
         <div className="flex items-center gap-2 text-[13px] text-noche font-semibold">
-          <span className="size-2 rounded-full bg-noche" aria-hidden /> Operación piloto · Montería, Córdoba
+          <span className="size-2 rounded-full bg-noche" aria-hidden /> Operación Businú - Montería, Córdoba
         </div>
         <div className="flex flex-col gap-5 lg:mt-20">
-          <Logo tamano={88} className="!text-noche text-[56px] sm:text-[88px]" />
+          <Logo tamano={300} className="!text-noche text-[56px] sm:text-[88px]" />
           <p className="m-0 font-titulo text-[20px] sm:text-[22px] text-noche max-w-[460px] leading-snug">
             Sistema de gestión y supervisión del transporte fluvial de pasajeros sobre el río Sinú.
           </p>
@@ -38,7 +38,7 @@ export function MarcoAcceso({ children }: { children: ReactNode }) {
       <main className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-[440px] flex flex-col gap-5">
           {children}
-          <p className="m-0 mt-4 text-center text-[12px] text-texto-2">© {new Date().getFullYear()} BUSINÚ · Versión piloto 1.0</p>
+          <p className="m-0 mt-4 text-center text-[12px] text-texto-2">© {new Date().getFullYear()} BUSINÚ </p>
         </div>
       </main>
     </div>
