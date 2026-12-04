@@ -81,8 +81,8 @@ public class Bootstrap implements ApplicationRunner {
         Embarcacion e = new Embarcacion(patente, nombre, 40);
         e.setConstructor("COTECMAR");
         e.setAnioConstruccion(2025);
-        e.agregarMotor("Suzuki", "DF200 XF", serialBabor, 200);
-        e.agregarMotor("Suzuki", "DF200 XF", serialEstribor, 200);
+        e.agregarMotor("Mercury", "SEAPRO", serialBabor, 300);
+        e.agregarMotor("Mercury", "SEAPRO", serialEstribor, 300);
         return e;
     }
 

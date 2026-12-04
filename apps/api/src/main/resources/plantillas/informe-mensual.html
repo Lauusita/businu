@@ -4,10 +4,11 @@
 <meta charset="UTF-8"/>
 <title th:text="'Informe mensual de operación ' + ${informe.periodo}">Informe mensual</title>
 <style>
-  @page { size: letter landscape; margin: 16mm 14mm 18mm 14mm;
+  @page { size: letter landscape;
     @bottom-left { content: "BUSINÚ · Informe mensual de operación"; font-size: 8pt; color: #013996; font-family: Helvetica, Arial, sans-serif; }
     @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; color: #013996; font-family: Helvetica, Arial, sans-serif; } }
-  body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #000000; background: #FFFFFF; }
+  header { width: 100%; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #000000; background: #FFFFFF; margin: 0}
   h1 { font-size: 18pt; color: #051469; margin: 0 0 1.5mm 0; padding-bottom: 1.5mm; border-bottom: 2.5pt solid #EBC313; }
   h2 { font-size: 11.5pt; color: #013996; border-bottom: 1pt solid #0A6EDC; padding-bottom: 1mm; margin: 6mm 0 2mm 0; page-break-after: avoid; }
   .sub { color: #013996; margin-bottom: 4mm; }
@@ -24,9 +25,26 @@
   .texto { white-space: pre-wrap; line-height: 1.35; color: #000000; }
   .vacio { color: #013996; font-style: italic; }
   .pie { color: #013996; font-size: 7.5pt; margin-top: 6mm; }
+  td { background: transparent; color: #000000; }
+  .kpis td { border: none; padding: 0 3mm 2mm 0; width: 16%; background: transparent; }
+  /* Marca institucional: encabezado y marca de agua (imágenes en resources/static/marca) */
+  .encabezado { width: 100%; border-collapse: collapse; margin: 0 0 4mm 0; background: #051469; border-bottom: 2.5pt solid #EBC313; }
+  .encabezado td { border: none; background: #051469; padding: 3mm 5mm; vertical-align: middle; }
+  .encabezado td.der { text-align: right; }
+  .logo-businu { height: 11mm; width: 36.7mm; }
+  .logo-alcaldia { height: 13mm; width: 30.9mm; }
+  .marca-agua { position: fixed; top: 22mm; left: 0; right: 0; text-align: center; z-index: -1; }
+  .marca-agua img { height: 140mm; width: 86.5mm; }
 </style>
 </head>
 <body>
+<div class="marca-agua"><img src="marca/escudo_monteria.png" alt=""/></div>
+<header>
+  <table class="encabezado"><tr>
+    <td class="izq"><img class="logo-businu" src="marca/businu_amarillo.png" alt="BUSINÚ"/></td>
+    <td class="der"><img class="logo-alcaldia" src="marca/alcaldia_monteria.png" alt="Alcaldía de Montería"/></td>
+  </tr></table>
+</header>
 <h1>Informe mensual de operación</h1>
 <div class="sub">
   <span th:text="'Periodo: ' + ${d.desde} + ' a ' + ${d.hasta}"/> ·

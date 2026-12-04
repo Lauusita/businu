@@ -18,9 +18,12 @@
   }
   * { box-sizing: border-box; }
   body {  display: flex; flex-direction: column; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--negro); background: var(--fondo); line-height: 1.45; }
-  header { display: flex; flex-direction: column; background: var(--dorado); color: var(--blanco); padding: 20px 16px; border-bottom: 4px solid var(--amarillo); }
-  header h1 { margin: 0; font-size: 1.25rem; text-align: center; color: #051469 }
-  header p { margin: 10px 0 0; color: var(--azul-noche); font-size: .95rem; text-align: center; font-style: italic}
+  header { background: var(--azul-noche); color: var(--blanco); padding: 16px; border-bottom: 4px solid var(--dorado); }
+  header .logos { max-width: 640px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  header .logos img { display: block; height: auto; }
+  header .logo-businu { width: 132px; }
+  header .logo-alcaldia { width: 112px; }
+  header p { max-width: 640px; margin: 14px auto 0; color: var(--amarillo); font-size: .95rem; text-align: center; font-style: italic; }
   main { max-width: 640px; margin: 0 auto; padding: 16px; }
   form, .resultado { background: var(--blanco); border: 4px solid var(--amarillo); border-top: 4px solid var(--azul); border-radius: 10px; padding: 16px; }
   label { display: block; font-weight: 600; margin: 14px 0 6px; color: var(--azul-noche); }
@@ -47,8 +50,10 @@
 </head>
 <body>
 <header>
-    <img alt="businu" src="bg_yellow_businu.png" style="height: 40px; width: 200px; align-self: center; "></img>
-  <p><b>Peticiones, quejas, reclamos, sugerencias y felicitaciones</b></p>
+  <div class="logos">
+    <img class="logo-businu" src="/marca/businu_amarillo.png" alt="BUSINÚ" width="1578" height="473">
+    <img class="logo-alcaldia" src="/marca/alcaldia_monteria.png" alt="Alcaldía de Montería" width="1995" height="840">
+  </div>
 </header>
 <main>
   <form id="formulario" novalidate>
