@@ -52,6 +52,7 @@ public class SecurityConfig {
                         // Formulario público de PQRS (código QR): la página y el envío; la gestión exige token
                         .requestMatchers(HttpMethod.GET, "/pqrs", "/pqrs/index.html").permitAll()
                         .requestMatchers(HttpMethod.POST, "/pqrs/radicar").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/marca/**").permitAll()
                         // Recuperación de contraseña: la protección es el token del correo, no el JWT
                         .requestMatchers(HttpMethod.POST, "/auth/request-password-change", "/auth/new-password").permitAll()
                         .anyRequest().authenticated())
