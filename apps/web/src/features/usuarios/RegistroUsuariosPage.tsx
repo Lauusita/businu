@@ -1,0 +1,311 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { ArrowRight, Check, CircleCheck, History, Minus, Plus, Route, Ship, UsersRound, X } from 'lucide-react'
+import { Pagina } from '../../app/layouts/Pagina'
+import { Cargando, ErrorCarga, ErrorFormulario, Vacio } from '../../components/feedback/Estados'
+import { useAvisos } from '../../components/feedback/avisos-context'
+import { Boton } from '../../components/ui/Boton'
+import { Campo, Entrada, Selector } from '../../components/ui/Campo'
+import { cn } from '../../components/ui/cn'
+import { Insignia } from '../../components/ui/Insignia'
+import { Dato, EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
+import { useAbiertas } from '../../hooks/consultas'
+import { usePermiso } from '../../hooks/usePermiso'
+import { usuariosService } from '../../services/modules/usuarios.service'
+import { viajesService } from '../../services/modules/viajes.service'
+import type { OperacionResponse, UsuarioRequest } from '../../types/api'
+import {
+  EMBARCACION, EMBARCADERO, EMBARCADEROS, GRUPO_ETARIO, embarcaderoDesdeDescripcion,
+  type Embarcaderos, type GrupoEtario, type Sexo,
+} from '../../types/enums'
+import { ahoraLocal, codigoCorto, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
+
+const GRUPOS = Object.keys(GRUPO_ETARIO) as GrupoEtario[]
+type Conteo<K extends string> = Partial<Record<K, number>>
+
+const suma = (c: Conteo<string>) => Object.values(c).reduce<number>((s, v) => s + (v ?? 0), 0)
+/** Solo las categorías con usuarios: el backend no necesita los ceros. */
+const sinCeros = <K extends string>(c: Conteo<K>) => Object.fromEntries(Object.entries(c).filter(([, v]) => v)) as Conteo<K>
+
+/** Tramo del viaje en su sentido (origen → destino), según el orden de los embarcaderos sobre el río. */
+function tramo(op: OperacionResponse): Embarcaderos[] {
+  const o = embarcaderoDesdeDescripcion(op.embarcaderoOrigen)
+  const d = embarcaderoDesdeDescripcion(op.embarcaderoDestino)
+  if (!o || !d) return []
+  const io = EMBARCADEROS.indexOf(o)
+  const id = EMBARCADEROS.indexOf(d)
+  const lista = EMBARCADEROS.slice(Math.min(io, id), Math.max(io, id) + 1)
+  return io <= id ? lista : lista.reverse()
+}
+
+/**
+ * Plantilla 12 · Registro de usuarios en taquilla (POST /pasajeros, numeral 4.2).
+ * Página para la taquilla: se elige el embarcadero y el viaje en curso.
+ */
+export function RegistroUsuariosPage() {
+  const veCaracterizacion = usePermiso('usuarios.caracterizacion')
+  return (
+    <Pagina
+      titulo="Registro de usuarios"
+      migas={[{ etiqueta: 'Usuarios' }, { etiqueta: 'Registro' }]}
+      descripcion="Registro de cada abordaje (numeral 4.2). Pensado para uso rápido en taquilla."
+      acciones={veCaracterizacion && <Boton variante="secundario" a="/usuarios">Ver caracterización <ArrowRight className="size-4" /></Boton>}
+    >
+      <RegistroUsuarios />
+    </Pagina>
+  )
+}
+
+/**
+ * Registro de un abordaje: un grupo de usuarios que sube en un embarcadero a un viaje.
+ * El backend (Usuario.validar) recibe tres distribuciones independientes —por sexo, por grupo
+ * etario y por destino— y cada una debe sumar el total de usuarios del abordaje.
+ * - Sin `viajeFijo` (taquilla): se elige el embarcadero de abordaje y el viaje en curso.
+ * - Con `viajeFijo` (dentro de la bitácora): el viaje ya está definido y el abordaje se limita al
+ *   origen y a las paradas intermedias del recorrido.
+ */
+export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse }) {
+  const queryClient = useQueryClient()
+  const { avisar } = useAvisos()
+  const [abordaje, setAbordaje] = useState<Embarcaderos | ''>('')
+  const [operacionId, setOperacionId] = useState(viajeFijo?.id ?? '')
+  const [fechaHora, setFechaHora] = useState('')
+  // Con un viaje fijo no hace falta consultar los viajes en curso
+  const abiertas = useAbiertas(abordaje || undefined)
+  const op = useQuery({ queryKey: ['operacion', operacionId], queryFn: () => viajesService.obtener(operacionId), enabled: !!operacionId })
+
+  // Tres conteos independientes
+  const [porSexo, setPorSexo] = useState<Conteo<Sexo>>({})
+  const [porGrupo, setPorGrupo] = useState<Conteo<GrupoEtario>>({})
+  const [porDestino, setPorDestino] = useState<Conteo<Embarcaderos>>({})
+
+  // Embarcaderos de abordaje: en la bitácora, el origen y las paradas intermedias (nunca el destino)
+  const abordajes = viajeFijo ? tramo(viajeFijo).slice(0, -1) : EMBARCADEROS
+  // Destinos posibles: los embarcaderos que siguen al abordaje en el sentido del viaje
+  const recorrido = op.data ? tramo(op.data) : []
+  const posibles = abordaje && recorrido.includes(abordaje) ? recorrido.slice(recorrido.indexOf(abordaje) + 1) : []
+  const destinoUnico = posibles.length === 1 ? posibles[0] : undefined
+
+  // El total lo da el conteo por sexo; los otros dos deben coincidir con él
+  const total = suma(porSexo)
+  const totalGrupos = suma(porGrupo)
+  const destinos: Conteo<Embarcaderos> = destinoUnico ? { [destinoUnico]: total } : porDestino
+  const totalDestinos = suma(destinos)
+  const listoBase = !!abordaje && !!operacionId
+  const cuadra = total > 0 && totalGrupos === total && totalDestinos === total
+
+  const limpiar = () => {
+    setPorSexo({})
+    setPorGrupo({})
+    setPorDestino({})
+  }
+
+  const registrar = useMutation({
+    mutationFn: (d: UsuarioRequest) => usuariosService.registrar(d),
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: ['pasajeros'] })
+      queryClient.invalidateQueries({ queryKey: ['operacion', operacionId] })
+      queryClient.invalidateQueries({ queryKey: ['operaciones'] })
+      avisar(`Abordaje registrado: ${entero(r.usuariosTransportados)} usuario(s).`)
+      limpiar()
+    },
+  })
+
+  const enviar = () => {
+    if (!listoBase || !cuadra) return
+    registrar.mutate({
+      fechaHora: fechaHora ? localAInstant(fechaHora) : null,
+      operacionId,
+      embarcaderoAbordaje: abordaje as Embarcaderos,
+      usuariosTransportados: total,
+      porSexo: sinCeros(porSexo),
+      porGrupoEtario: sinCeros(porGrupo),
+      porDestino: sinCeros(destinos),
+    })
+  }
+
+  return (
+    <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
+      <div className="flex flex-col gap-5 min-w-0">
+        <Tarjeta>
+          <EncabezadoTarjeta
+            titulo={viajeFijo ? 'Embarcadero de abordaje' : 'Embarcadero y viaje'}
+            subtitulo={viajeFijo ? 'Seleccione dónde abordan los usuarios de este viaje' : 'Seleccione dónde está registrando y el viaje que está abordando'}
+            acciones={op.data && <Insignia tono="info">Viaje {codigoCorto('V', op.data.id)} · abordando</Insignia>}
+          />
+          <div className={`grid gap-4 ${viajeFijo ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+            <Campo etiqueta="Embarcadero de abordaje" obligatorio>
+              {(p) => (
+                <Selector {...p} vacio="Seleccione…" value={abordaje}
+                  opciones={abordajes.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
+                  onChange={(e) => {
+                    setAbordaje(e.target.value as Embarcaderos)
+                    if (!viajeFijo) setOperacionId('')
+                    setPorDestino({})
+                  }} />
+              )}
+            </Campo>
+            {!viajeFijo && (
+              <Campo etiqueta="Viaje en curso" obligatorio ayuda={abordaje && !abiertas.isLoading && !abiertas.data?.length ? 'No hay viajes en curso que pasen por este embarcadero' : undefined}>
+                {(p) => (
+                  <Selector {...p} disabled={!abordaje} vacio={!abordaje ? 'Elija el embarcadero' : abiertas.isLoading ? 'Cargando…' : 'Seleccione…'} value={operacionId}
+                    onChange={(e) => { setOperacionId(e.target.value); setPorDestino({}) }}
+                    opciones={(abiertas.data ?? []).map((o) => ({ valor: o.id, etiqueta: `${codigoCorto('V', o.id)} · ${EMBARCACION[o.embarcacion]} · ${hora(o.fechaHoraInicio)}` }))} />
+                )}
+              </Campo>
+            )}
+            <Campo etiqueta="Fecha y hora" ayuda="Vacía = ahora">
+              {(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />}
+            </Campo>
+          </div>
+          {!viajeFijo && abiertas.error && <ErrorCarga error={abiertas.error} />}
+        </Tarjeta>
+
+        <Tarjeta>
+          <EncabezadoTarjeta titulo="Usuarios del abordaje" icono={<UsersRound />}
+            subtitulo="Cuente por separado cuántas mujeres y hombres suben, sus edades y a dónde van. Cada conteo debe sumar el total." />
+
+          <Bloque titulo="Sexo" detalle={`Total del abordaje: ${entero(total)}`} correcto={total > 0}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Contador etiqueta="Mujeres" valor={porSexo.FEMENINO ?? 0} onCambio={(v) => setPorSexo((x) => ({ ...x, FEMENINO: v }))} grande />
+              <Contador etiqueta="Hombres" valor={porSexo.MASCULINO ?? 0} onCambio={(v) => setPorSexo((x) => ({ ...x, MASCULINO: v }))} grande />
+            </div>
+          </Bloque>
+
+          <Bloque titulo="Grupo etario" detalle={`${entero(totalGrupos)} de ${entero(total)}`} correcto={total > 0 && totalGrupos === total}
+            error={total > 0 && totalGrupos > total ? 'Hay más edades que usuarios' : undefined}>
+            <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+              {GRUPOS.map((g) => (
+                <Contador key={g} etiqueta={GRUPO_ETARIO[g]} valor={porGrupo[g] ?? 0} onCambio={(v) => setPorGrupo((x) => ({ ...x, [g]: v }))} />
+              ))}
+            </div>
+          </Bloque>
+
+          <Bloque titulo="Destino" detalle={destinoUnico ? undefined : `${entero(totalDestinos)} de ${entero(total)}`} correcto={total > 0 && totalDestinos === total}
+            error={total > 0 && totalDestinos > total ? 'Hay más destinos que usuarios' : undefined}>
+            {!listoBase ? (
+              <p className="m-0 text-[13px] text-texto-2">Seleccione el embarcadero y el viaje para ver los destinos posibles.</p>
+            ) : destinoUnico ? (
+              <p className="m-0 text-[13.5px]">Todos los usuarios van a <b>{EMBARCADERO[destinoUnico]}</b>.</p>
+            ) : (
+              <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                {posibles.map((d) => (
+                  <Contador key={d} etiqueta={EMBARCADERO[d]} valor={porDestino[d] ?? 0} onCambio={(v) => setPorDestino((x) => ({ ...x, [d]: v }))} />
+                ))}
+              </div>
+            )}
+          </Bloque>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-4">
+            <span className="text-[14px]">
+              Total del abordaje: <b className="font-titulo text-[20px] text-noche align-middle">{entero(total)}</b> usuario(s)
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Boton variante="fantasma" icono={<X className="size-4" />} disabled={!total && !totalGrupos && !suma(porDestino)} onClick={limpiar}>Limpiar</Boton>
+              <Boton variante="institucional" icono={<Check className="size-4" />} disabled={!listoBase || !cuadra} cargando={registrar.isPending} onClick={enviar}>
+                Registrar abordaje
+              </Boton>
+            </div>
+          </div>
+          {!listoBase && total > 0 && <p className="m-0 text-[12.5px] text-advertencia text-right">Falta seleccionar el embarcadero{viajeFijo ? '' : ' y el viaje'}.</p>}
+          <ErrorFormulario error={registrar.error} />
+        </Tarjeta>
+      </div>
+
+      <div className="flex flex-col gap-5 min-w-0">
+        <Tarjeta>
+          <EncabezadoTarjeta titulo="Viaje en abordaje" icono={<Route />} />
+          {!operacionId ? <p className="m-0 text-[13px] text-texto-2">Seleccione un viaje en curso.</p> : op.isLoading ? <Cargando alto={60} /> : op.error ? <ErrorCarga error={op.error} /> : op.data && (
+            <>
+              <div className="flex items-center gap-2 font-bold"><Ship className="size-4 text-azul" />{EMBARCACION[op.data.embarcacion.nombre]} · {codigoCorto('V', op.data.id)}</div>
+              <div className="text-[13px] text-texto-2">{op.data.embarcaderoOrigen} → {op.data.embarcaderoDestino}</div>
+              <div className="flex items-end justify-between">
+                <span className="text-[12px] text-texto-2">Registrados en el viaje</span>
+                <span className="font-titulo text-[28px] text-noche">{entero(op.data.totalUsuariosTransportados)}</span>
+              </div>
+            </>
+          )}
+        </Tarjeta>
+        <HoyEnEmbarcadero embarcadero={abordaje || undefined} />
+      </div>
+    </div>
+  )
+}
+
+/** Sección de un conteo con su estado: cuadra (verde), le faltan o le sobran usuarios. */
+function Bloque({ titulo, detalle, correcto, error, children }: { titulo: string; detalle?: string; correcto: boolean; error?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-[14px] border border-borde p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-titulo text-[15px] text-noche">{titulo}</span>
+        {detalle && (
+          <span className={cn('inline-flex items-center gap-1.5 text-[12.5px] font-bold', error ? 'text-error' : correcto ? 'text-exito' : 'text-texto-2')}>
+            {correcto && !error && <CircleCheck className="size-4" aria-hidden />}
+            {error ?? detalle}
+          </span>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Contador({ etiqueta, valor, onCambio, grande }: { etiqueta: string; valor: number; onCambio: (v: number) => void; grande?: boolean }) {
+  return (
+    <div className={cn('flex items-center gap-3', grande && 'rounded-[12px] bg-fondo px-3.5 py-3')}>
+      <span className={cn('flex-1 whitespace-nowrap', grande ? 'font-bold text-[15px]' : 'text-[13.5px]')}>{etiqueta}</span>
+      <button type="button" aria-label={`Restar en ${etiqueta}`} disabled={valor === 0} onClick={() => onCambio(Math.max(0, valor - 1))}
+        className="size-8 rounded-[10px] border border-borde bg-white text-noche flex items-center justify-center cursor-pointer disabled:opacity-40"><Minus className="size-4" /></button>
+      <input aria-label={etiqueta} type="number" min={0} inputMode="numeric" value={valor}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => onCambio(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+        className={cn('text-center font-titulo text-noche bg-transparent border-0 outline-none [appearance:textfield]', grande ? 'w-14 text-[22px]' : 'w-12 text-[18px]')} />
+      <button type="button" aria-label={`Sumar en ${etiqueta}`} onClick={() => onCambio(valor + 1)}
+        className="size-8 rounded-[10px] bg-azul text-white flex items-center justify-center cursor-pointer"><Plus className="size-4" /></button>
+    </div>
+  )
+}
+
+function HoyEnEmbarcadero({ embarcadero }: { embarcadero?: Embarcaderos }) {
+  const q = useQuery({
+    queryKey: ['pasajeros', { fecha: hoyISO(), puertoAbordaje: embarcadero }, 'hoy'],
+    queryFn: () => usuariosService.listar({ fecha: hoyISO(), puertoAbordaje: embarcadero }, { size: 100 }),
+    enabled: !!embarcadero,
+  })
+  const registros = q.data?.content ?? []
+  const sumar = (f: (u: (typeof registros)[number]) => number) => registros.reduce((s, u) => s + f(u), 0)
+  return (
+    <>
+      <Tarjeta>
+        <EncabezadoTarjeta titulo="Hoy en este embarcadero" icono={<UsersRound />} />
+        {!embarcadero ? <p className="m-0 text-[13px] text-texto-2">Seleccione el embarcadero.</p> : q.isLoading ? <Cargando alto={60} /> : q.error ? <ErrorCarga error={q.error} /> : (
+          <div className="grid grid-cols-2 gap-4">
+            <Dato etiqueta="Usuarios registrados">{entero(sumar((u) => u.usuariosTransportados))}</Dato>
+            <Dato etiqueta="Abordajes registrados">{entero(registros.length)}</Dato>
+            <Dato etiqueta="Mujeres">{entero(sumar((u) => u.porSexo?.FEMENINO ?? 0))}</Dato>
+            <Dato etiqueta="Hombres">{entero(sumar((u) => u.porSexo?.MASCULINO ?? 0))}</Dato>
+          </div>
+        )}
+      </Tarjeta>
+      <Tarjeta sinRelleno>
+        <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Últimos registros" icono={<History />} /></div>
+        {!embarcadero ? null : !registros.length ? <Vacio titulo="Sin registros hoy" /> : (
+          <div className="overflow-x-auto">
+            <table className="tabla">
+              <thead><tr><th>Hora</th><th className="text-right">Usuarios</th><th>Destinos</th></tr></thead>
+              <tbody>
+                {registros.slice(0, 8).map((u) => (
+                  <tr key={u.id}>
+                    <td>{hora(u.fechaHora)}</td>
+                    <td className="text-right font-bold">{entero(u.usuariosTransportados)}</td>
+                    <td>{Object.entries(u.porDestino ?? {}).filter(([, v]) => v).map(([k]) => EMBARCADERO[k as Embarcaderos]).join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Tarjeta>
+    </>
+  )
+}
