@@ -1,11 +1,14 @@
 import ky, { HTTPError, TimeoutError } from 'ky'
 import { sesion } from './sesion'
+import 'dotenv/config'
+import { configDotenv } from 'dotenv'
 
+configDotenv.apply({ path: '.env.production' })
 // dotenv.config({ path: '.env.development' })
 // (process.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 
 /** URL base de la API: VITE_API_URL (archivos .env.development / .env.production). */
 // export const API_URL = 'http://localhost:3000'
-export let API_URL ='https://bu-89817a03a2f94a11b1e4e14a5fba7bf1.ecs.us-east-2.on.aws'
+export let API_URL = process.env.VITE_API_URL || 'http://localhost:3000'
 
 export class ApiError extends Error {
   readonly status: number
