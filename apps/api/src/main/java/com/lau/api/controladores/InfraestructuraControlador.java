@@ -87,13 +87,6 @@ public class InfraestructuraControlador {
         return servicio.pendientesDeComunicar();
     }
 
-    @PostMapping("/registros/{id}/comunicar")
-    public RegistroInfraestructuraResponse comunicar(@PathVariable UUID id,
-                                                     @Valid @RequestBody ComunicarSupervisorRequest request,
-                                                     @AuthenticationPrincipal PersonalAuth auth) {
-        return servicio.comunicarSupervisor(id, request, auth.id());
-    }
-
     @PostMapping("/registros/{id}/cerrar")
     public RegistroInfraestructuraResponse cerrar(@PathVariable UUID id,
                                                   @Valid @RequestBody CerrarRegistroRequest request,

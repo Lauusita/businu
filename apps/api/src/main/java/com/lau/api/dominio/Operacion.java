@@ -130,6 +130,11 @@ public class Operacion extends BaseEntity {
     @OneToMany(mappedBy = "operacion")
     private List<Usuario> usuarios = new ArrayList<>();
 
+    /** Pasajeros que bajaron en paradas intermedias (bitácora). */
+    @OneToMany(mappedBy = "operacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("fechaHora")
+    private List<Desembarque> desembarques = new ArrayList<>();
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "registrado_por_id", nullable = false)
     private Personal registradoPor;
@@ -396,32 +401,144 @@ public class Operacion extends BaseEntity {
 
     /**
      * Capacidad acumulada (R16): en cada tramo del recorrido, los usuarios a bordo no pueden superar la
-     * capacidad de la embarcación. A bordo al zarpar de un embarcadero = abordados en ese embarcadero o
-     * antes, menos los que ya bajaron (su destino está en ese embarcadero o antes).
+     * capacidad de la embarcación (ver {@link #ocupacionPorTramo}).
      *
      * @param nuevo registro que se está agregando (ya está en la lista de usuarios: no se cuenta dos veces)
      */
     public void validarCapacidad(Usuario nuevo) {
         int capacidad = embarcacion.getCapacidadPasajeros();
         List<Embarcaderos> ruta = recorrido();
-        for (int tramo = 0; tramo < ruta.size() - 1; tramo++) {
-            int existentes = 0;
-            int nuevos = 0;
-            for (Usuario u : usuarios) {
-                int aBordo = aBordoAlZarparDe(u, ruta, tramo);
-                if (u == nuevo) {
-                    nuevos += aBordo;
-                } else {
-                    existentes += aBordo;
-                }
-            }
-            if (existentes + nuevos > capacidad) {
-                Embarcaderos desde = ruta.get(tramo);
-                throw new BusinessException("Capacidad excedida al zarpar de " + desde.getDescripcion() + ": van "
-                        + existentes + " usuarios a bordo y la capacidad de " + embarcacion.getNombre() + " es "
-                        + capacidad + ". Pueden abordar como máximo " + Math.max(0, capacidad - existentes) + " más");
+        int[] con = ocupacionPorTramo(null);
+        int[] sin = ocupacionPorTramo(nuevo);
+        for (int tramo = 0; tramo < con.length; tramo++) {
+            if (con[tramo] > capacidad) {
+                int existentes = sin[tramo];
+                throw new BusinessException("Capacidad excedida al zarpar de " + ruta.get(tramo).getDescripcion()
+                        + ": van " + existentes + " usuarios a bordo y la capacidad de " + embarcacion.getNombre()
+                        + " es " + capacidad + ". Pueden abordar como máximo " + Math.max(0, capacidad - existentes)
+                        + " más. Si en esta parada bajaron pasajeros, registre primero el desembarque");
             }
         }
+    }
+
+    /**
+     * Usuarios a bordo al zarpar de cada embarcadero del recorrido (índice = posición en {@link #recorrido()},
+     * sin el destino final). A bordo = los que subieron hasta ahí menos los que bajaron en paradas
+     * intermedias. Los que bajan en una parada son los desembarques registrados en ella; si no se ha
+     * registrado ninguno, se toman los destinos declarados al abordar.
+     *
+     * @param excluir registro de usuarios que no se cuenta (para informar cuántos había antes), o null
+     */
+    public int[] ocupacionPorTramo(Usuario excluir) {
+        List<Embarcaderos> ruta = recorrido();
+        int[] aBordo = new int[ruta.size() - 1];
+        int acumulado = 0;
+        for (int i = 0; i < aBordo.length; i++) {
+            Embarcaderos parada = ruta.get(i);
+            if (i > 0) {
+                acumulado -= bajanEn(parada, excluir);
+            }
+            for (Usuario u : usuarios) {
+                if (u != excluir && u.getEmbarcaderoAbordaje() == parada) {
+                    acumulado += u.getUsuariosTransportados();
+                }
+            }
+            aBordo[i] = acumulado;
+        }
+        return aBordo;
+    }
+
+    /** Pasajeros que bajan en una parada intermedia: los registrados o, si no hay registro, los declarados. */
+    public int bajanEn(Embarcaderos parada, Usuario excluir) {
+        if (tieneDesembarquesEn(parada)) {
+            return desembarcadosEn(parada);
+        }
+        return usuarios.stream().filter(u -> u != excluir)
+                .mapToInt(u -> u.getPorDestino().getOrDefault(parada, 0)).sum();
+    }
+
+    public boolean tieneDesembarquesEn(Embarcaderos parada) {
+        return desembarques.stream().anyMatch(d -> d.getEmbarcadero() == parada);
+    }
+
+    public int desembarcadosEn(Embarcaderos parada) {
+        return desembarques.stream().filter(d -> d.getEmbarcadero() == parada).mapToInt(Desembarque::getCantidad).sum();
+    }
+
+    /** Se desembarca solo en paradas intermedias: en el destino final bajan todos. */
+    public boolean esParadaIntermedia(Embarcaderos e) {
+        return estaEnRecorrido(e) && e != embarcaderoOrigen && e != embarcaderoDestino;
+    }
+
+    /** Usuarios a bordo al llegar a una parada intermedia (antes de que bajen o suban). */
+    public int aBordoAlLlegarA(Embarcaderos parada) {
+        int idx = recorrido().indexOf(parada);
+        return idx <= 0 ? 0 : ocupacionPorTramo(null)[idx - 1];
+    }
+
+    /**
+     * Registra cuántos pasajeros bajaron en una parada intermedia. Varios registros en la misma parada se
+     * suman (p. ej. si se cuentan por grupos). No pueden bajar más de los que venían a bordo, y la
+     * ocupación resultante debe respetar la capacidad en todos los tramos.
+     */
+    public Desembarque registrarDesembarque(Embarcaderos parada, int cantidad, Instant momento, Personal quien) {
+        exigirEnCurso();
+        if (!esParadaIntermedia(parada)) {
+            throw new BusinessException(parada.getDescripcion() + " no es una parada intermedia de este recorrido; "
+                    + "en el destino final desembarcan todos");
+        }
+        if (cantidad <= 0) {
+            throw new BusinessException("Indique cuántos pasajeros bajaron (mayor que 0)");
+        }
+        if (momento.isBefore(fechaHoraInicio)) {
+            throw new BusinessException("El desembarque no puede ser anterior al zarpe");
+        }
+        int venian = aBordoAlLlegarA(parada);
+        int yaBajaron = desembarcadosEn(parada);
+        if (yaBajaron + cantidad > venian) {
+            throw new BusinessException("Al llegar a " + parada.getDescripcion() + " venían " + venian
+                    + " pasajeros a bordo" + (yaBajaron > 0 ? " y ya se registró el desembarque de " + yaBajaron : "")
+                    + ". Pueden desembarcar como máximo " + Math.max(0, venian - yaBajaron));
+        }
+        Desembarque d = new Desembarque(this, parada, cantidad, momento, quien);
+        desembarques.add(d);
+        exigirCapacidadEnTodosLosTramos(d);
+        return d;
+    }
+
+    /** Corrige un desembarque mal registrado mientras el viaje sigue en curso. */
+    public void eliminarDesembarque(UUID desembarqueId) {
+        exigirEnCurso();
+        Desembarque d = desembarques.stream().filter(x -> x.getId().equals(desembarqueId)).findFirst()
+                .orElseThrow(() -> new BusinessException("El desembarque no pertenece a esta operación"));
+        desembarques.remove(d);
+        try {
+            exigirCapacidadEnTodosLosTramos(null);
+        } catch (BusinessException e) {
+            desembarques.add(d);
+            throw new BusinessException("No se puede eliminar: sin ese desembarque los pasajeros a bordo superarían "
+                    + "la capacidad. " + e.getMessage());
+        }
+    }
+
+    private void exigirCapacidadEnTodosLosTramos(Desembarque recien) {
+        int capacidad = embarcacion.getCapacidadPasajeros();
+        List<Embarcaderos> ruta = recorrido();
+        int[] ocupacion = ocupacionPorTramo(null);
+        for (int t = 0; t < ocupacion.length; t++) {
+            if (ocupacion[t] > capacidad || ocupacion[t] < 0) {
+                if (recien != null) {
+                    desembarques.remove(recien);
+                }
+                throw new BusinessException("Al zarpar de " + ruta.get(t).getDescripcion() + " quedarían "
+                        + ocupacion[t] + " pasajeros a bordo y la capacidad de " + embarcacion.getNombre() + " es "
+                        + capacidad + ". Revise los abordajes y desembarques registrados");
+            }
+        }
+    }
+
+    public List<Desembarque> getDesembarques() {
+        return Collections.unmodifiableList(desembarques);
     }
 
     /** Embarcaderos del recorrido en el orden en que se navegan (origen → destino). */
@@ -435,17 +552,6 @@ public class Operacion extends BaseEntity {
                 return ruta;
             }
         }
-    }
-
-    /** Cuántos usuarios de un registro siguen a bordo al zarpar del embarcadero ruta[tramo]. */
-    private static int aBordoAlZarparDe(Usuario u, List<Embarcaderos> ruta, int tramo) {
-        if (ruta.indexOf(u.getEmbarcaderoAbordaje()) > tramo) {
-            return 0;                                   // todavía no ha abordado
-        }
-        return u.getPorDestino().entrySet().stream()
-                .filter(d -> ruta.indexOf(d.getKey()) > tramo)   // su destino está más adelante
-                .mapToInt(Map.Entry::getValue)
-                .sum();
     }
 
     /** Cantidad de pasajeros transportados en el viaje (§4.1): suma de los registros de usuarios. */

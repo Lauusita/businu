@@ -38,5 +38,5 @@ public record RegistroInfraestructuraResponse(
 
     public record ComunicacionDTO(Instant fecha, MedioComunicacion medio, String referencia, String comunicadoPor) { }
 
-    public record CierreDTO(Instant fecha, String observacion, String cerradoPor) { }
+    public record CierreDTO(Instant fecha, String observacion, EstadoActivo estadoAlCierre, String cerradoPor) { }
 }

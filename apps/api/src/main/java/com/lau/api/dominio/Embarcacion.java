@@ -41,6 +41,7 @@ public class Embarcacion extends BaseEntity {
     @Column(name = "anio_construccion", nullable = false)
     private int anioConstruccion;
 
+    /** Histórico: el estado vigente se deriva de las suspensiones (EmbarcacionMapper.estado). */
     @Setter
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

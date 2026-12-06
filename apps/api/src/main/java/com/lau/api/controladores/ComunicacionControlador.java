@@ -8,16 +8,19 @@ import com.lau.api.servicios.ComunicacionServicio;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-/** Constancias de comunicación de fallas por correo (§7.1.12, R50). */
+/**
+ * Constancias de comunicación de fallas y novedades por correo al supervisor del contrato (§7.1.12, R50).
+ * El permiso depende del tipo de referencia y lo valida el servicio: las novedades de infraestructura
+ * las comunica cualquier rol; las de operación, suspensión y mantenimiento, supervisor u operador.
+ */
 @RestController
 @RequestMapping("/comunicaciones")
-@PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
 public class ComunicacionControlador {
 
     private final ComunicacionServicio servicio;
@@ -35,8 +38,15 @@ public class ComunicacionControlador {
     }
 
     @PostMapping("/{id}/reintentar")
-    public ComunicacionResponse reintentar(@PathVariable UUID id) {
-        return servicio.reintentar(id);
+    public ComunicacionResponse reintentar(@PathVariable UUID id, @AuthenticationPrincipal PersonalAuth auth) {
+        return servicio.reintentar(id, auth.id());
+    }
+
+    /** A quién llegan las comunicaciones (el correo del supervisor del contrato), o 204 si no está configurado. */
+    @GetMapping("/destinatario")
+    public ResponseEntity<Map<String, String>> destinatario() {
+        String d = servicio.destinatarioConfigurado();
+        return d == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(Map.of("destinatario", d));
     }
 
     @GetMapping

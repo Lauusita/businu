@@ -92,6 +92,15 @@ public class RegistroInfraestructura extends BaseEntity {
     @Column(name = "observacion_cierre", columnDefinition = "text")
     private String observacionCierre;
 
+    /**
+     * Estado en que queda el componente al cerrar (lo resuelto puede volver a OPERATIVO o seguir con
+     * restricciones). Nulo en registros anteriores a V4 y en los rutinarios auto-cerrados, donde vale
+     * el estado observado.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_al_cierre", length = 30)
+    private EstadoActivo estadoAlCierre;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cerrado_por_id")
     private Personal cerradoPor;
@@ -166,32 +175,59 @@ public class RegistroInfraestructura extends BaseEntity {
 
     // ---- Transiciones ----
 
-    /** §4.4: constancia de que se informó al supervisor del contrato. */
-    public void comunicarSupervisor(Instant fecha, MedioComunicacion medio, String referencia, Personal quien) {
-        if (estado != EstadoSeguimiento.ABIERTO) {
-            throw new BusinessException("Solo se comunican registros abiertos (estado actual: " + estado + ")");
+    /**
+     * §4.4: el correo al supervisor del contrato fue ENVIADO (confirmado por el servidor SMTP).
+     * Solo lo invoca el servicio de comunicaciones tras un envío exitoso; si ya estaba comunicado se
+     * conserva la primera constancia.
+     */
+    public void registrarComunicacionEnviada(Instant fecha, String referencia, Personal quien) {
+        if (estado == EstadoSeguimiento.CERRADO || estado == EstadoSeguimiento.COMUNICADO) {
+            return;
         }
-        if (fecha.isBefore(fechaHora)) {
-            throw new BusinessException("La comunicación no puede ser anterior al registro");
-        }
-        this.comunicacion = new ComunicacionSupervisor(fecha, medio, textoOPorDefecto(referencia, NINGUNA), quien);
+        Instant cuando = fecha.isBefore(fechaHora) ? fechaHora : fecha;
+        this.comunicacion = new ComunicacionSupervisor(cuando, MedioComunicacion.CORREO_ELECTRONICO,
+                textoOPorDefecto(referencia, NINGUNA), quien);
         this.estado = EstadoSeguimiento.COMUNICADO;
     }
 
-    public void cerrar(Instant fecha, String observacion, Personal quien) {
+    /** Solo se informan novedades aún en seguimiento. */
+    public void exigirComunicable() {
+        if (estado == EstadoSeguimiento.CERRADO) {
+            throw new BusinessException("El registro ya está cerrado; no se comunica");
+        }
+    }
+
+    public void cerrar(Instant fecha, String observacion, EstadoActivo estadoAlCierre, Personal quien) {
         if (estado == EstadoSeguimiento.CERRADO) {
             throw new BusinessException("El registro ya está cerrado");
         }
         if (requiereIntervencionExterna && estado != EstadoSeguimiento.COMUNICADO) {
-            throw new BusinessException("Antes de cerrar, deje constancia de la comunicación al supervisor del contrato");
+            throw new BusinessException("Antes de cerrar, comunique la novedad por correo al supervisor del contrato");
         }
         if (observacion == null || observacion.isBlank()) {
             throw new BusinessException("Indique cómo se resolvió o por qué se cierra");
         }
+        if (estadoAlCierre == null) {
+            throw new BusinessException("Indique en qué estado queda el componente al cerrar");
+        }
+        if (fecha.isBefore(fechaHora)) {
+            throw new BusinessException("El cierre no puede ser anterior al registro");
+        }
         this.fechaCierre = fecha;
         this.observacionCierre = observacion.trim();
+        this.estadoAlCierre = estadoAlCierre;
         this.cerradoPor = quien;
         this.estado = EstadoSeguimiento.CERRADO;
+    }
+
+    /** Estado vigente que deja este registro sobre su componente (el del cierre si se cerró con uno). */
+    public EstadoActivo estadoVigente() {
+        return estadoAlCierre != null ? estadoAlCierre : estadoObservado;
+    }
+
+    /** Momento desde el que rige {@link #estadoVigente()}. */
+    public Instant momentoEstadoVigente() {
+        return estadoAlCierre != null ? fechaCierre : fechaHora;
     }
 
     public void agregarEvidencia(Adjunto adjunto) {

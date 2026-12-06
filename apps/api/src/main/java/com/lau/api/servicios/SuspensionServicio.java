@@ -64,7 +64,9 @@ public class SuspensionServicio {
     public SuspensionResponse levantar(UUID embarcacionId, UUID suspensionId, LevantarSuspensionRequest r,
                                        UUID usuarioId) {
         Personal quien = buscarPersonal(usuarioId);
-        exigirOperadorOSupervisor(quien);
+        if (quien.getRol() != Rol.SUPERVISOR) {          // levantar una restricción no es cerrar una alerta
+            throw new ForbiddenException("Solo el supervisor puede levantar una suspensión");
+        }
         SuspensionEmbarcacion s = suspensiones.findById(suspensionId)
                 .filter(x -> x.getEmbarcacion().getId().equals(embarcacionId))
                 .orElseThrow(() -> new NotFoundException("Suspensión no encontrada para esta embarcación"));

@@ -11,6 +11,9 @@ public interface SuspensionEmbarcacionRepositorio extends JpaRepository<Suspensi
 
     Optional<SuspensionEmbarcacion> findFirstByEmbarcacionIdAndFechaFinIsNull(UUID embarcacionId);
 
+    /** Hay suspensión vigente: la embarcación está fuera de servicio. */
+    boolean existsByEmbarcacionIdAndFechaFinIsNull(UUID embarcacionId);
+
     /** Historial completo, la más reciente primero. */
     @EntityGraph(attributePaths = {"embarcacion", "registradoPor", "levantadaPor"})
     List<SuspensionEmbarcacion> findByEmbarcacionIdOrderByFechaInicioDesc(UUID embarcacionId);

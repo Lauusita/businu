@@ -10,7 +10,11 @@ import com.lau.api.dto.operacion.OperacionResponse.ParadaResponse;
 import com.lau.api.dto.operacion.OperacionResponse.Tripulante;
 import com.lau.api.dto.operacion.OperacionResumen;
 import com.lau.api.dto.operacion.VerificacionPreviaDTO;
+import com.lau.api.dominio.Usuario;
+import com.lau.api.dominio.enums.operacion.Embarcaderos;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -65,7 +69,31 @@ public class OperacionMapper {
                 o.horasNavegacion(),
                 o.getAbastecimientos().stream()
                         .map(a -> new OperacionResponse.CargueDTO(a.getId(), a.getFechaHora(), a.getGalones(), a.isTanqueLleno()))
-                        .toList());
+                        .toList(),
+                o.getEmbarcacion().getCapacidadPasajeros(),
+                o.getDesembarques().stream()
+                        .map(d -> new OperacionResponse.DesembarqueDTO(d.getId(), d.getEmbarcadero(),
+                                d.getEmbarcadero().getDescripcion(), d.getCantidad(), d.getFechaHora(),
+                                d.getRegistradoPor().nombreCompleto()))
+                        .toList(),
+                ocupacion(o));
+    }
+
+    private static List<OperacionResponse.OcupacionTramoDTO> ocupacion(Operacion o) {
+        List<Embarcaderos> ruta = o.recorrido();
+        int[] aBordo = o.ocupacionPorTramo(null);
+        List<OperacionResponse.OcupacionTramoDTO> filas = new ArrayList<>();
+        for (int i = 0; i < ruta.size(); i++) {
+            Embarcaderos e = ruta.get(i);
+            int suben = o.getUsuarios().stream().filter(u -> u.getEmbarcaderoAbordaje() == e)
+                    .mapToInt(Usuario::getUsuariosTransportados).sum();
+            int llegan = i == 0 ? 0 : aBordo[i - 1];
+            boolean intermedia = o.esParadaIntermedia(e);
+            int bajan = i == 0 ? 0 : (intermedia ? o.bajanEn(e, null) : llegan);
+            filas.add(new OperacionResponse.OcupacionTramoDTO(e, e.getDescripcion(), intermedia, suben, bajan,
+                    intermedia && o.tieneDesembarquesEn(e), llegan, i < aBordo.length ? aBordo[i] : 0));
+        }
+        return filas;
     }
 
     public OperacionResumen toResumen(Operacion o) {
