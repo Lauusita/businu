@@ -263,6 +263,35 @@ export interface OperacionResponse {
   horasMotor?: number
   horasNavegacion?: number
   cargues?: { abastecimientoId: UUID; fechaHora: Instant; galones: number; tanqueLleno: boolean }[]
+  capacidadPasajeros: number
+  /** Pasajeros que bajaron en paradas intermedias. */
+  desembarques?: DesembarqueResponse[]
+  /** Por cada embarcadero del recorrido (origen → destino): suben, bajan y a bordo. */
+  ocupacion?: OcupacionTramo[]
+}
+export interface DesembarqueResponse {
+  id: UUID
+  embarcadero: Embarcaderos
+  embarcaderoDescripcion: string
+  cantidad: number
+  fechaHora: Instant
+  registradoPor?: string
+}
+export interface OcupacionTramo {
+  embarcadero: Embarcaderos
+  descripcion: string
+  paradaIntermedia: boolean
+  suben: number
+  /** Registrados si bajanRegistrados; si no, los destinos declarados al abordar. */
+  bajan: number
+  bajanRegistrados: boolean
+  aBordoAlLlegar: number
+  aBordoAlZarpar: number
+}
+export interface DesembarqueRequest {
+  embarcadero: Embarcaderos
+  cantidad: number
+  fechaHora?: Instant | null
 }
 export interface FiltroOperaciones {
   embarcacion?: Embarcaciones
@@ -410,7 +439,7 @@ export interface RegistroInfraResponse {
   pendienteDeComunicar: boolean
   horasSinComunicar?: number
   comunicacion?: { fecha: Instant; medio: MedioComunicacion; referencia?: string; comunicadoPor?: string }
-  cierre?: { fecha: Instant; observacion: string; cerradoPor?: string }
+  cierre?: { fecha: Instant; observacion: string; estadoAlCierre?: EstadoActivo; cerradoPor?: string }
   registradoPor?: string
   evidencias?: Soporte[]
 }
@@ -420,6 +449,8 @@ export interface EstadoInfraestructura {
   estadoActual: EstadoActivo
   ultimaRevision: Instant | null
   registrosAbiertos: number
+  /** Estado vigente de cada componente con registros (el peor primero). */
+  componentes?: { componente: ComponenteInfraestructura; estado: EstadoActivo; desde: Instant }[]
 }
 export interface FiltroRegistrosInfra {
   estado?: EstadoSeguimiento
@@ -434,9 +465,9 @@ export interface FiltroRegistrosInfra {
 export interface ComunicacionRequest {
   referenciaTipo: TipoReferenciaFalla
   referenciaId: UUID
-  destinatario?: string | null
-  asunto: string
-  mensaje: string
+  /** Opcionales para INFRAESTRUCTURA: el servidor arma el correo a partir del registro. */
+  asunto?: string
+  mensaje?: string
 }
 export interface ComunicacionResponse {
   id: UUID

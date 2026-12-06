@@ -19,6 +19,7 @@ import {
   type Embarcaderos, type GrupoEtario, type Sexo,
 } from '../../types/enums'
 import { ahoraLocal, codigoCorto, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
+import { BarraOcupacion, PasoDesembarque } from '../operacion/Desembarque'
 
 const GRUPOS = Object.keys(GRUPO_ETARIO) as GrupoEtario[]
 type Conteo<K extends string> = Partial<Record<K, number>>
@@ -93,6 +94,10 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
   const totalDestinos = suma(destinos)
   const listoBase = !!abordaje && !!operacionId
   const cuadra = total > 0 && totalGrupos === total && totalDestinos === total
+  // Ocupación al zarpar de este embarcadero (ya descuenta los que bajaron aquí)
+  const tramoAbordaje = op.data?.ocupacion?.find((t) => t.embarcadero === abordaje)
+  const cupo = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadPasajeros - tramoAbordaje.aBordoAlZarpar) : undefined
+  const intermedia = !!tramoAbordaje?.paradaIntermedia
 
   const limpiar = () => {
     setPorSexo({})
@@ -161,9 +166,12 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
           {!viajeFijo && abiertas.error && <ErrorCarga error={abiertas.error} />}
         </Tarjeta>
 
+        {op.data && abordaje && <PasoDesembarque op={op.data} parada={abordaje} />}
+
         <Tarjeta>
-          <EncabezadoTarjeta titulo="Usuarios del abordaje" icono={<UsersRound />}
-            subtitulo="Cuente por separado cuántas mujeres y hombres suben, sus edades y a dónde van. Cada conteo debe sumar el total." />
+          <EncabezadoTarjeta titulo={intermedia ? '2 · Usuarios que suben' : 'Usuarios del abordaje'} icono={<UsersRound />}
+            subtitulo="Cuente por separado cuántas mujeres y hombres suben, sus edades y a dónde van. Cada conteo debe sumar el total."
+            acciones={cupo !== undefined && <Insignia tono={total > cupo ? 'err' : cupo === 0 ? 'warn' : 'ok'}>Cupo: {entero(cupo)}</Insignia>} />
 
           <Bloque titulo="Sexo" detalle={`Total del abordaje: ${entero(total)}`} correcto={total > 0}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -196,17 +204,22 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
             )}
           </Bloque>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-t border-borde pt-4">
             <span className="text-[14px]">
               Total del abordaje: <b className="font-titulo text-[20px] text-noche align-middle">{entero(total)}</b> usuario(s)
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col-reverse sm:flex-row gap-2 [&>button]:w-full sm:[&>button]:w-auto">
               <Boton variante="fantasma" icono={<X className="size-4" />} disabled={!total && !totalGrupos && !suma(porDestino)} onClick={limpiar}>Limpiar</Boton>
               <Boton variante="institucional" icono={<Check className="size-4" />} disabled={!listoBase || !cuadra} cargando={registrar.isPending} onClick={enviar}>
                 Registrar abordaje
               </Boton>
             </div>
           </div>
+          {cupo !== undefined && total > cupo && (
+            <p className="m-0 text-[12.5px] text-error text-right">
+              Solo hay cupo para {entero(cupo)}.{intermedia ? ' Si bajaron pasajeros en esta parada, regístrelos arriba primero.' : ''}
+            </p>
+          )}
           {!listoBase && total > 0 && <p className="m-0 text-[12.5px] text-advertencia text-right">Falta seleccionar el embarcadero{viajeFijo ? '' : ' y el viaje'}.</p>}
           <ErrorFormulario error={registrar.error} />
         </Tarjeta>
@@ -223,6 +236,9 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
                 <span className="text-[12px] text-texto-2">Registrados en el viaje</span>
                 <span className="font-titulo text-[28px] text-noche">{entero(op.data.totalUsuariosTransportados)}</span>
               </div>
+              {tramoAbordaje && tramoAbordaje.embarcadero !== op.data.ocupacion?.at(-1)?.embarcadero && (
+                <BarraOcupacion aBordo={tramoAbordaje.aBordoAlZarpar} capacidad={op.data.capacidadPasajeros} etiqueta={`A bordo al zarpar de ${tramoAbordaje.descripcion}`} />
+              )}
             </>
           )}
         </Tarjeta>
@@ -253,15 +269,15 @@ function Bloque({ titulo, detalle, correcto, error, children }: { titulo: string
 function Contador({ etiqueta, valor, onCambio, grande }: { etiqueta: string; valor: number; onCambio: (v: number) => void; grande?: boolean }) {
   return (
     <div className={cn('flex items-center gap-3', grande && 'rounded-[12px] bg-fondo px-3.5 py-3')}>
-      <span className={cn('flex-1 whitespace-nowrap', grande ? 'font-bold text-[15px]' : 'text-[13.5px]')}>{etiqueta}</span>
+      <span className={cn('flex-1 min-w-0', grande ? 'font-bold text-[15px]' : 'text-[13.5px]')}>{etiqueta}</span>
       <button type="button" aria-label={`Restar en ${etiqueta}`} disabled={valor === 0} onClick={() => onCambio(Math.max(0, valor - 1))}
-        className="size-8 rounded-[10px] border border-borde bg-white text-noche flex items-center justify-center cursor-pointer disabled:opacity-40"><Minus className="size-4" /></button>
+        className="size-11 sm:size-8 flex-none rounded-[10px] border border-borde bg-white text-noche flex items-center justify-center cursor-pointer disabled:opacity-40"><Minus className="size-4" /></button>
       <input aria-label={etiqueta} type="number" min={0} inputMode="numeric" value={valor}
         onFocus={(e) => e.target.select()}
         onChange={(e) => onCambio(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
         className={cn('text-center font-titulo text-noche bg-transparent border-0 outline-none [appearance:textfield]', grande ? 'w-14 text-[22px]' : 'w-12 text-[18px]')} />
       <button type="button" aria-label={`Sumar en ${etiqueta}`} onClick={() => onCambio(valor + 1)}
-        className="size-8 rounded-[10px] bg-azul text-white flex items-center justify-center cursor-pointer"><Plus className="size-4" /></button>
+        className="size-11 sm:size-8 flex-none rounded-[10px] bg-azul text-white flex items-center justify-center cursor-pointer"><Plus className="size-4" /></button>
     </div>
   )
 }

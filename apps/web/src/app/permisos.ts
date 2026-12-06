@@ -6,9 +6,10 @@ import type { Rol } from '../types/enums'
  */
 export type Permiso =
   | 'panel'
-  | 'viajes.ver' | 'viajes.registrar'
+  | 'viajes.ver' | 'viajes.registrar' | 'viajes.desembarcar'
   | 'embarcaciones.ver' | 'embarcaciones.hojaVidaPdf' | 'embarcaciones.horometro' | 'embarcaciones.suspender'
-  | 'infraestructura.ver'
+  | 'embarcaciones.levantar'
+  | 'infraestructura.ver' | 'infraestructura.comunicar' | 'infraestructura.cerrar'
   | 'usuarios.registrar' | 'usuarios.caracterizacion'
   | 'personal'
   | 'combustible'
@@ -25,11 +26,15 @@ const MATRIZ: Record<Permiso, Rol[]> = {
   panel: TODOS,
   'viajes.ver': TODOS,
   'viajes.registrar': SUP_OP,
+  'viajes.desembarcar': TODOS,          // taquillero, supervisor y operador de la tripulación (lo valida la API)
   'embarcaciones.ver': TODOS,
   'embarcaciones.hojaVidaPdf': SUP,
   'embarcaciones.horometro': SUP,
   'embarcaciones.suspender': SUP_OP,
+  'embarcaciones.levantar': SUP,        // levantar una restricción no es cerrar una alerta
   'infraestructura.ver': TODOS,
+  'infraestructura.comunicar': TODOS,   // cualquiera que registre la novedad la puede comunicar
+  'infraestructura.cerrar': SUP,
   'usuarios.registrar': TODOS,
   'usuarios.caracterizacion': SUP,
   personal: SUP,
@@ -39,7 +44,7 @@ const MATRIZ: Record<Permiso, Rol[]> = {
   exportar: SUP,
   auditoria: SUP,
   pqrs: SUP,
-  comunicaciones: SUP_OP,
+  comunicaciones: SUP_OP,               // novedades de viaje, suspensión y mantenimiento
 }
 
 export const puede = (rol: Rol | undefined, permiso: Permiso) => !!rol && MATRIZ[permiso].includes(rol)

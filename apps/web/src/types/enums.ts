@@ -393,7 +393,7 @@ export const FUNCION_MARCA: Record<FuncionMarca, { etiqueta: string; color: Colo
 }
 
 // ---------- Comunicaciones ----------
-export type TipoReferenciaFalla = 'OPERACION' | 'SUSPENSION' | 'MANTENIMIENTO'
+export type TipoReferenciaFalla = 'OPERACION' | 'SUSPENSION' | 'MANTENIMIENTO' | 'INFRAESTRUCTURA'
 export type EstadoEnvio = 'PENDIENTE' | 'ENVIADO' | 'FALLIDO'
 export const ESTADO_ENVIO: Record<EstadoEnvio, string> = { PENDIENTE: 'Pendiente', ENVIADO: 'Enviado', FALLIDO: 'Fallido' }
 

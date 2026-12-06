@@ -8,7 +8,6 @@ import { AreaTexto, Campo, Entrada, Selector } from '../../components/ui/Campo'
 import { Chips } from '../../components/ui/Selecciones'
 import { Modal } from '../../components/ui/Modal'
 import { useMotores } from '../../hooks/consultas'
-import { comunicacionesService } from '../../services/modules/comunicaciones.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse } from '../../types/api'
 import {
@@ -197,41 +196,6 @@ export function DialogoActualizar({ op, abierto, onCerrar }: Props) {
         {(p) => <AreaTexto {...p} maxLength={2000} value={texto} onChange={(e) => setTexto(e.target.value)} />}
       </Campo>
       <Campo etiqueta="Observaciones" opcional>{(p) => <AreaTexto {...p} maxLength={2000} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />}</Campo>
-      <ErrorFormulario error={m.error} />
-    </Modal>
-  )
-}
-
-/** POST /comunicaciones: constancia de la falla o novedad enviada por correo al supervisor (R50). */
-export function DialogoComunicar({ referenciaTipo, referenciaId, asuntoSugerido, abierto, onCerrar }: {
-  referenciaTipo: 'OPERACION' | 'SUSPENSION' | 'MANTENIMIENTO'; referenciaId: string; asuntoSugerido: string; abierto: boolean; onCerrar: () => void
-}) {
-  const queryClient = useQueryClient()
-  const { avisar } = useAvisos()
-  const [destinatario, setDestinatario] = useState('')
-  const [asunto, setAsunto] = useState(asuntoSugerido)
-  const [mensaje, setMensaje] = useState('')
-  const [intentado, setIntentado] = useState(false)
-  const m = useMutation({
-    mutationFn: () => comunicacionesService.registrar({ referenciaTipo, referenciaId, destinatario: destinatario.trim() || null, asunto: asunto.trim(), mensaje: mensaje.trim() }),
-    onSuccess: (r) => {
-      queryClient.invalidateQueries({ queryKey: ['comunicaciones', referenciaTipo, referenciaId] })
-      avisar(r.estado === 'ENVIADO' ? 'Correo enviado al supervisor.' : `La comunicación quedó registrada como ${r.estado.toLowerCase()}: ${r.error ?? 'puede reintentarla.'}`, r.estado === 'ENVIADO' ? 'exito' : 'error')
-      onCerrar()
-    },
-  })
-  const errores: Record<string, string> = {}
-  if (!asunto.trim()) errores.asunto = 'Escriba el asunto'
-  if (!mensaje.trim()) errores.mensaje = 'Escriba el mensaje'
-  if (destinatario && !/^\S+@\S+\.\S+$/.test(destinatario)) errores.destinatario = 'Correo no válido'
-  return (
-    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Comunicar al supervisor del contrato" subtitulo="Se envía por correo y queda constancia del envío (§7.1.12)."
-      pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={() => { setIntentado(true); if (!Object.keys(errores).length) m.mutate() }}>Enviar</Boton></>}>
-      <Campo etiqueta="Destinatario" opcional ayuda="Si lo deja vacío, se usa el correo del supervisor configurado" error={intentado ? errores.destinatario : undefined}>
-        {(p) => <Entrada {...p} type="email" maxLength={150} value={destinatario} onChange={(e) => setDestinatario(e.target.value)} />}
-      </Campo>
-      <Campo etiqueta="Asunto" obligatorio error={intentado ? errores.asunto : undefined}>{(p) => <Entrada {...p} maxLength={200} value={asunto} onChange={(e) => setAsunto(e.target.value)} />}</Campo>
-      <Campo etiqueta="Mensaje" obligatorio error={intentado ? errores.mensaje : undefined}>{(p) => <AreaTexto {...p} maxLength={5000} rows={6} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />}</Campo>
       <ErrorFormulario error={m.error} />
     </Modal>
   )

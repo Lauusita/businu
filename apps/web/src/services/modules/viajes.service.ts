@@ -1,6 +1,6 @@
 import { api } from '../api/client'
 import type {
-  ActualizarOperacionRequest, CrearOperacionRequest, FiltroOperaciones, FinalizarOperacionRequest,
+  ActualizarOperacionRequest, CrearOperacionRequest, DesembarqueRequest, FiltroOperaciones, FinalizarOperacionRequest,
   OperacionResponse, OperacionResumen, Pagina, ParadaRequest, ParametrosPagina, SuspenderOperacionRequest,
 } from '../../types/api'
 import type { Embarcaderos } from '../../types/enums'
@@ -20,4 +20,8 @@ export const viajesService = {
   registrarParada: (id: string, d: ParadaRequest) => api.post<OperacionResponse>(`/operaciones/${id}/paradas`, d),
   finalizar: (id: string, d: FinalizarOperacionRequest) => api.post<OperacionResponse>(`/operaciones/${id}/finalizar`, d),
   suspender: (id: string, d: SuspenderOperacionRequest) => api.post<OperacionResponse>(`/operaciones/${id}/suspender`, d),
+  /** Pasajeros que bajan en una parada intermedia: libera cupo para los que suben ahí. */
+  desembarcar: (id: string, d: DesembarqueRequest) => api.post<OperacionResponse>(`/operaciones/${id}/desembarques`, d),
+  eliminarDesembarque: (id: string, desembarqueId: string) =>
+    api.delete<OperacionResponse>(`/operaciones/${id}/desembarques/${desembarqueId}`),
 }

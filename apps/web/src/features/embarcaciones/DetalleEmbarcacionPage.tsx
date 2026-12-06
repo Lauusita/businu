@@ -48,6 +48,7 @@ export function DetalleEmbarcacionPage() {
   const [descargando, setDescargando] = useState(false)
   const puedePdf = usePermiso('embarcaciones.hojaVidaPdf')
   const puedeSuspender = usePermiso('embarcaciones.suspender')
+  const puedeLevantar = usePermiso('embarcaciones.levantar')
   const puedeMantener = usePermiso('mantenimiento.registrar')
 
   const hv = useHojaDeVida(id)
@@ -97,9 +98,11 @@ export function DetalleEmbarcacionPage() {
         </div>
         <div className="flex flex-col gap-2 min-w-[210px]">
           {puedeMantener && <Boton icono={<Wrench className="size-4" />} onClick={() => navegar(`/mantenimiento?embarcacion=${id}`)}>Registrar mantenimiento</Boton>}
-          {puedeSuspender && (vigente
-            ? <Boton variante="secundario" icono={<PlayCircle className="size-4" />} onClick={() => setDialogo({ levantar: vigente })}>Levantar suspensión</Boton>
-            : <Boton variante="peligro" icono={<PauseCircle className="size-4" />} onClick={() => setDialogo('suspender')}>Suspender embarcación</Boton>)}
+          {vigente
+            ? (puedeLevantar
+                ? <Boton variante="secundario" icono={<PlayCircle className="size-4" />} onClick={() => setDialogo({ levantar: vigente })}>Levantar suspensión</Boton>
+                : puedeSuspender && <p className="m-0 text-[12.5px] text-texto-2">Suspendida: solo el supervisor puede levantar la suspensión.</p>)
+            : puedeSuspender && <Boton variante="peligro" icono={<PauseCircle className="size-4" />} onClick={() => setDialogo('suspender')}>Suspender embarcación</Boton>}
         </div>
       </Tarjeta>
 
