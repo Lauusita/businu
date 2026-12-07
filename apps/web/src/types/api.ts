@@ -8,7 +8,7 @@ import type {
   ConjuntoExportacion, Embarcaciones, Embarcaderos, EntidadCompetente, EstadoActivo, EstadoEmbarcacion, EstadoEnvio,
   EstadoInforme, EstadoNave, EstadoOperacion, EstadoPqrs, EstadoSeguimiento, EstructuraAyuda, FranjaHoraria,
   FuncionMarca, GrupoEtario, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
-  TipoCombustible, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
+  TipoCombustible, TipoDiscapacidad, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
   TipoReferenciaFalla, TipoRegistroInfraestructura, TipoVinculacion,
 } from './enums'
 
@@ -310,6 +310,10 @@ export interface UsuarioRequest {
   porSexo: Partial<Record<Sexo, number>>
   porGrupoEtario: Partial<Record<GrupoEtario, number>>
   porDestino: Partial<Record<Embarcaderos, number>>
+  /** Cuántos suben con bicicleta (apoya bicicletas). No puede superar el total. */
+  conBicicleta?: number
+  /** Usuarios con discapacidad por tipo: subconjunto del total (cada persona una vez). */
+  porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
 }
 export interface UsuarioResponse {
   id: UUID
@@ -320,6 +324,9 @@ export interface UsuarioResponse {
   usuariosTransportados: number
   porSexo?: Partial<Record<Sexo, number>>
   porGrupoEtario?: Partial<Record<GrupoEtario, number>>
+  conBicicleta?: number
+  porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
+  conDiscapacidad?: number
   registradoPor?: string
   creadoEn?: Instant
 }
@@ -347,6 +354,9 @@ export interface ConsolidadoDemanda {
   porFranjaHoraria: { franja: FranjaHoraria; desde: string; hasta: string; usuarios: number }[]
   porHora: { hora: number; usuarios: number }[]
   serie: { fecha: FechaISO; usuarios: number; viajes: number }[]
+  conBicicleta: number
+  conDiscapacidad: number
+  porDiscapacidad: Record<TipoDiscapacidad, number>
 }
 
 // ---------- Combustible ----------

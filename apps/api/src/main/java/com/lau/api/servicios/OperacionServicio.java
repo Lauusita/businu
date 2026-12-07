@@ -212,7 +212,7 @@ public class OperacionServicio {
         Operacion op = buscar(id);
         Personal quien = exigirRegistradorDePasajeros(op, usuarioId);
         Instant momento = ahoraSiNulo(r.fechaHora());
-        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "desembarque");
+        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "hora del desembarque");
         op.registrarDesembarque(r.embarcadero(), r.cantidad(), momento, quien);
         return mapper.toResponse(op);
     }

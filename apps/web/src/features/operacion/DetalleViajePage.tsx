@@ -23,8 +23,8 @@ import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse } from '../../types/api'
 import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, nombreEmbarcadero,
-  type Embarcaderos, type GrupoEtario, type Sexo,
+  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
+  type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
 import { codigoCorto, decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
@@ -341,8 +341,8 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
         <p className="m-0 px-5 pb-5 text-[13px] text-texto-2">Aún no hay usuarios registrados para este viaje.</p>
       ) : (
         <div className="overflow-x-auto px-5 pb-5">
-          <table className="tabla min-w-[640px] border border-borde">
-            <thead><tr><th>Hora</th><th>Abordaje</th><th className="text-right">Usuarios</th><th>Por sexo</th><th>Por destino</th><th>Registró</th></tr></thead>
+          <table className="tabla min-w-[780px] border border-borde">
+            <thead><tr><th>Hora</th><th>Abordaje</th><th className="text-right">Usuarios</th><th>Por sexo</th><th>Por destino</th><th className="text-right">Bicicleta</th><th className="text-right">Discapacidad</th><th>Registró</th></tr></thead>
             <tbody>
               {datos.map((u) => (
                 <tr key={u.id}>
@@ -351,6 +351,8 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
                   <td className="text-right font-bold">{entero(u.usuariosTransportados)}</td>
                   <td>{Object.entries(u.porSexo ?? {}).map(([k, v]) => `${SEXO[k as Sexo]}: ${v}`).join(' · ')}</td>
                   <td>{Object.entries(u.porDestino ?? {}).filter(([, v]) => v).map(([k, v]) => `${EMBARCADERO[k as Embarcaderos]}: ${v}`).join(' · ')}</td>
+                  <td className="text-right">{entero(u.conBicicleta ?? 0)}</td>
+                  <td className="text-right" title={Object.entries(u.porDiscapacidad ?? {}).map(([k, v]) => `${TIPO_DISCAPACIDAD[k as TipoDiscapacidad]}: ${v}`).join(' · ')}>{entero(u.conDiscapacidad ?? 0)}</td>
                   <td>{u.registradoPor ?? '—'}</td>
                 </tr>
               ))}
@@ -359,6 +361,12 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
           <p className="m-0 mt-2 text-[12px] text-texto-2">
             Grupos etarios: {(['PRIMERA_INFANCIA', 'INFANCIA', 'ADOLESCENCIA', 'JUVENTUD', 'ADULTEZ', 'PERSONA_MAYOR'] as GrupoEtario[])
               .map((g) => `${GRUPO_ETARIO_CORTO[g]}: ${datos.reduce((s, u) => s + (u.porGrupoEtario?.[g] ?? 0), 0)}`).join(' · ')}
+          </p>
+          <p className="m-0 mt-1 text-[12px] text-texto-2">
+            Entrada trasera: {entero(datos.reduce((s, u) => s + (u.conBicicleta ?? 0), 0))} con bicicleta · {entero(datos.reduce((s, u) => s + (u.conDiscapacidad ?? 0), 0))} con discapacidad
+            {(Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[])
+              .map((t) => [t, datos.reduce((s, u) => s + (u.porDiscapacidad?.[t] ?? 0), 0)] as const)
+              .filter(([, v]) => v).map(([t, v]) => ` · ${TIPO_DISCAPACIDAD[t]}: ${v}`).join('')}
           </p>
         </div>
       )}

@@ -4,6 +4,7 @@ import com.lau.api.config.HorarioOperacion;
 import com.lau.api.dominio.enums.ConjuntoExportacion;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dto.combustible.ConsumoPeriodoResponse;
 import com.lau.api.dto.exportacion.Tabla;
 import com.lau.api.repositorio.EmbarcacionRepositorio;
@@ -161,6 +162,10 @@ public class ExportacionServicio {
                 .map(g -> "coalesce((SELECT g.cantidad FROM usuarios_grupo_etario g WHERE g.usuario_id = u.id AND g.grupo_etario = '"
                         + g.name() + "'), 0) AS \"" + g.name() + "\"")
                 .collect(Collectors.joining(",\n"));
+        String discapacidades = Arrays.stream(TipoDiscapacidad.values())
+                .map(t -> "coalesce((SELECT x.cantidad FROM usuarios_discapacidad x WHERE x.usuario_id = u.id AND x.tipo_discapacidad = '"
+                        + t.name() + "'), 0) AS \"Discapacidad: " + t.getDescripcion() + "\"")
+                .collect(Collectors.joining(",\n"));
         String destinos = Arrays.stream(Embarcaderos.values())
                 .map(d -> "coalesce((SELECT d.cantidad FROM usuarios_destino d WHERE d.usuario_id = u.id AND d.embarcadero_destino = '"
                         + d.name() + "'), 0) AS \"Destino " + d.getDescripcion() + "\"")
@@ -173,6 +178,9 @@ public class ExportacionServicio {
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'FEMENINO'), 0) AS "Mujeres",
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'MASCULINO'), 0) AS "Hombres",
                 """ + grupos + ",\n" + destinos + """
+                ,
+                       u.con_bicicleta AS "Con bicicleta",
+                """ + discapacidades + """
                 ,
                        rp.nombres || ' ' || rp.apellidos AS "Registrado por", o.id AS "Id del viaje", u.id AS "Id del registro"
                 FROM usuarios u

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowRight, Check, CircleCheck, History, Minus, Plus, Route, Ship, UsersRound, X } from 'lucide-react'
+import { Accessibility, ArrowRight, Bike, Check, CircleCheck, History, Minus, Plus, Route, Ship, UsersRound, X } from 'lucide-react'
 import { Pagina } from '../../app/layouts/Pagina'
 import { Cargando, ErrorCarga, ErrorFormulario, Vacio } from '../../components/feedback/Estados'
 import { useAvisos } from '../../components/feedback/avisos-context'
@@ -15,13 +15,14 @@ import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse, UsuarioRequest } from '../../types/api'
 import {
-  EMBARCACION, EMBARCADERO, EMBARCADEROS, GRUPO_ETARIO, embarcaderoDesdeDescripcion,
-  type Embarcaderos, type GrupoEtario, type Sexo,
+  EMBARCACION, EMBARCADERO, EMBARCADEROS, GRUPO_ETARIO, TIPO_DISCAPACIDAD, TIPO_DISCAPACIDAD_AYUDA, embarcaderoDesdeDescripcion,
+  type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
 import { ahoraLocal, codigoCorto, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
 import { BarraOcupacion, PasoDesembarque } from '../operacion/Desembarque'
 
 const GRUPOS = Object.keys(GRUPO_ETARIO) as GrupoEtario[]
+const DISCAPACIDADES = Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[]
 type Conteo<K extends string> = Partial<Record<K, number>>
 
 const suma = (c: Conteo<string>) => Object.values(c).reduce<number>((s, v) => s + (v ?? 0), 0)
@@ -79,6 +80,9 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
   const [porSexo, setPorSexo] = useState<Conteo<Sexo>>({})
   const [porGrupo, setPorGrupo] = useState<Conteo<GrupoEtario>>({})
   const [porDestino, setPorDestino] = useState<Conteo<Embarcaderos>>({})
+  // Entrada trasera: subconjuntos del total (no tienen que sumarlo)
+  const [conBicicleta, setConBicicleta] = useState(0)
+  const [porDiscapacidad, setPorDiscapacidad] = useState<Conteo<TipoDiscapacidad>>({})
 
   // Embarcaderos de abordaje: en la bitácora, el origen y las paradas intermedias (nunca el destino)
   const abordajes = viajeFijo ? tramo(viajeFijo).slice(0, -1) : EMBARCADEROS
@@ -93,7 +97,9 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
   const destinos: Conteo<Embarcaderos> = destinoUnico ? { [destinoUnico]: total } : porDestino
   const totalDestinos = suma(destinos)
   const listoBase = !!abordaje && !!operacionId
-  const cuadra = total > 0 && totalGrupos === total && totalDestinos === total
+  const totalDiscapacidad = suma(porDiscapacidad)
+  const accesoValido = conBicicleta <= total && totalDiscapacidad <= total
+  const cuadra = total > 0 && totalGrupos === total && totalDestinos === total && accesoValido
   // Ocupación al zarpar de este embarcadero (ya descuenta los que bajaron aquí)
   const tramoAbordaje = op.data?.ocupacion?.find((t) => t.embarcadero === abordaje)
   const cupo = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadPasajeros - tramoAbordaje.aBordoAlZarpar) : undefined
@@ -103,6 +109,8 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
     setPorSexo({})
     setPorGrupo({})
     setPorDestino({})
+    setConBicicleta(0)
+    setPorDiscapacidad({})
   }
 
   const registrar = useMutation({
@@ -126,6 +134,8 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
       porSexo: sinCeros(porSexo),
       porGrupoEtario: sinCeros(porGrupo),
       porDestino: sinCeros(destinos),
+      conBicicleta,
+      porDiscapacidad: sinCeros(porDiscapacidad),
     })
   }
 
@@ -204,12 +214,28 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
             )}
           </Bloque>
 
+          <Bloque titulo="Entrada trasera" detalle={total > 0 ? 'Solo si aplica · no tiene que sumar el total' : undefined} correcto={false}
+            error={conBicicleta > total ? 'Hay más bicicletas que usuarios' : totalDiscapacidad > total ? 'Hay más personas con discapacidad que usuarios' : undefined}>
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2 text-[13px] text-texto-2"><Bike className="size-4 text-azul flex-none" aria-hidden />Usuarios que suben con bicicleta (usan el apoya bicicletas)</div>
+              <Contador etiqueta="Con bicicleta" valor={conBicicleta} onCambio={setConBicicleta} grande />
+              <div className="flex items-center gap-2 text-[13px] text-texto-2 pt-1"><Accessibility className="size-4 text-azul flex-none" aria-hidden />Usuarios con discapacidad (cuente a cada persona una sola vez)</div>
+              <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                {DISCAPACIDADES.map((t) => (
+                  <Contador key={t} etiqueta={TIPO_DISCAPACIDAD[t]} ayuda={TIPO_DISCAPACIDAD_AYUDA[t]} valor={porDiscapacidad[t] ?? 0}
+                    onCambio={(v) => setPorDiscapacidad((x) => ({ ...x, [t]: v }))} />
+                ))}
+              </div>
+              {totalDiscapacidad > 0 && <p className="m-0 text-[12.5px] text-texto-2">Con discapacidad en este abordaje: <b className="text-negro">{entero(totalDiscapacidad)}</b></p>}
+            </div>
+          </Bloque>
+
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-t border-borde pt-4">
             <span className="text-[14px]">
               Total del abordaje: <b className="font-titulo text-[20px] text-noche align-middle">{entero(total)}</b> usuario(s)
             </span>
             <div className="flex flex-col-reverse sm:flex-row gap-2 [&>button]:w-full sm:[&>button]:w-auto">
-              <Boton variante="fantasma" icono={<X className="size-4" />} disabled={!total && !totalGrupos && !suma(porDestino)} onClick={limpiar}>Limpiar</Boton>
+              <Boton variante="fantasma" icono={<X className="size-4" />} disabled={!total && !totalGrupos && !suma(porDestino) && !conBicicleta && !totalDiscapacidad} onClick={limpiar}>Limpiar</Boton>
               <Boton variante="institucional" icono={<Check className="size-4" />} disabled={!listoBase || !cuadra} cargando={registrar.isPending} onClick={enviar}>
                 Registrar abordaje
               </Boton>
@@ -266,10 +292,13 @@ function Bloque({ titulo, detalle, correcto, error, children }: { titulo: string
   )
 }
 
-function Contador({ etiqueta, valor, onCambio, grande }: { etiqueta: string; valor: number; onCambio: (v: number) => void; grande?: boolean }) {
+function Contador({ etiqueta, ayuda, valor, onCambio, grande }: { etiqueta: string; ayuda?: string; valor: number; onCambio: (v: number) => void; grande?: boolean }) {
   return (
     <div className={cn('flex items-center gap-3', grande && 'rounded-[12px] bg-fondo px-3.5 py-3')}>
-      <span className={cn('flex-1 min-w-0', grande ? 'font-bold text-[15px]' : 'text-[13.5px]')}>{etiqueta}</span>
+      <span className={cn('flex-1 min-w-0', grande ? 'font-bold text-[15px]' : 'text-[13.5px]')}>
+        {etiqueta}
+        {ayuda && <span className="block text-[11.5px] text-texto-2 font-normal">{ayuda}</span>}
+      </span>
       <button type="button" aria-label={`Restar en ${etiqueta}`} disabled={valor === 0} onClick={() => onCambio(Math.max(0, valor - 1))}
         className="size-11 sm:size-8 flex-none rounded-[10px] border border-borde bg-white text-noche flex items-center justify-center cursor-pointer disabled:opacity-40"><Minus className="size-4" /></button>
       <input aria-label={etiqueta} type="number" min={0} inputMode="numeric" value={valor}
@@ -300,6 +329,8 @@ function HoyEnEmbarcadero({ embarcadero }: { embarcadero?: Embarcaderos }) {
             <Dato etiqueta="Abordajes registrados">{entero(registros.length)}</Dato>
             <Dato etiqueta="Mujeres">{entero(sumar((u) => u.porSexo?.FEMENINO ?? 0))}</Dato>
             <Dato etiqueta="Hombres">{entero(sumar((u) => u.porSexo?.MASCULINO ?? 0))}</Dato>
+            <Dato etiqueta="Con bicicleta">{entero(sumar((u) => u.conBicicleta ?? 0))}</Dato>
+            <Dato etiqueta="Con discapacidad">{entero(sumar((u) => u.conDiscapacidad ?? 0))}</Dato>
           </div>
         )}
       </Tarjeta>

@@ -5,6 +5,7 @@ import com.lau.api.dominio.enums.operacion.Embarcaciones;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +21,9 @@ public record UsuarioResponse(
         int usuariosTransportados,
         Map<Sexo, Integer> porSexo,
         Map<GrupoEtario, Integer> porGrupoEtario,
+        int conBicicleta,
+        Map<TipoDiscapacidad, Integer> porDiscapacidad,   // solo los tipos con usuarios
+        int conDiscapacidad,
         String registradoPor,
         Instant creadoEn) {
 

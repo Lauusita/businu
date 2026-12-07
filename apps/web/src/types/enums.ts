@@ -148,6 +148,20 @@ export const GRUPO_ETARIO: Record<GrupoEtario, string> = {
   ADULTEZ: '29 a 59 años',
   PERSONA_MAYOR: '60 años o más',
 }
+/** Discapacidad de quienes abordan (entrada trasera). Cada persona se cuenta una sola vez. */
+export type TipoDiscapacidad = 'SILLA_DE_RUEDAS' | 'MOVILIDAD_REDUCIDA' | 'VISUAL' | 'AUDITIVA' | 'INTELECTUAL_PSICOSOCIAL' | 'OTRA'
+export const TIPO_DISCAPACIDAD: Record<TipoDiscapacidad, string> = {
+  SILLA_DE_RUEDAS: 'En silla de ruedas',
+  MOVILIDAD_REDUCIDA: 'Movilidad reducida',
+  VISUAL: 'Visual (ciega o baja visión)',
+  AUDITIVA: 'Auditiva',
+  INTELECTUAL_PSICOSOCIAL: 'Intelectual o psicosocial',
+  OTRA: 'Otra',
+}
+export const TIPO_DISCAPACIDAD_AYUDA: Partial<Record<TipoDiscapacidad, string>> = {
+  MOVILIDAD_REDUCIDA: 'Muletas, bastón, andador o prótesis',
+}
+
 export const GRUPO_ETARIO_CORTO: Record<GrupoEtario, string> = {
   PRIMERA_INFANCIA: '0–5',
   INFANCIA: '6–11',

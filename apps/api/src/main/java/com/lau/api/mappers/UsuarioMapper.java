@@ -4,6 +4,7 @@ import com.lau.api.dominio.*;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dto.usuario.UsuarioRequest;
 import com.lau.api.dto.usuario.UsuarioResponse;
 import com.lau.api.dto.usuario.UsuarioResponse.EmbarcacionResumen;
@@ -31,6 +32,9 @@ public class UsuarioMapper {
                 u.getUsuariosTransportados(),
                 enOrden(Sexo.class, u.getPorSexo()),
                 enOrden(GrupoEtario.class, u.getPorGrupoEtario()),
+                u.getConBicicleta(),
+                enOrden(TipoDiscapacidad.class, u.getPorDiscapacidad()),
+                u.totalConDiscapacidad(),
                 u.getRegistradoPor().nombreCompleto(),
                 u.getCreadoEn());
     }
@@ -86,6 +90,10 @@ public class UsuarioMapper {
         r.porSexo().forEach(u::registrarSexo);
         r.porGrupoEtario().forEach(u::registrarGrupoEtario);
         r.porDestino().forEach(u::registrarDestino);
+        u.registrarBicicletas(r.conBicicleta() == null ? 0 : r.conBicicleta());
+        if (r.porDiscapacidad() != null) {
+            r.porDiscapacidad().forEach(u::registrarDiscapacidad);
+        }
 
         return u;
     }
