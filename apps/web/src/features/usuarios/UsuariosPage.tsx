@@ -79,30 +79,30 @@ function Caracterizacion() {
 
           {c.totalUsuarios === 0 ? <Tarjeta><Vacio titulo="Sin usuarios en el periodo">Ajuste los filtros o registre usuarios en taquilla.</Vacio></Tarjeta> : (
             <>
-              <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo={`Usuarios por ${AGRUPACION[c.agrupacion].toLowerCase()}`} subtitulo={c.agrupacion === 'SEMANA' ? 'Cada punto es la semana que empieza ese lunes' : undefined} />
-                  <GraficoLineas titulo="Usuarios por periodo" etiquetas={c.serie.map((p) => diaMes(`${p.fecha}T12:00:00Z`))} series={[{ nombre: 'Usuarios', valores: c.serie.map((p) => p.usuarios), color: '#0A6EDC' }]} />
-                </Tarjeta>
-                <div className="flex flex-col gap-5">
-                  <Tarjeta>
-                    <EncabezadoTarjeta titulo="Distribución por sexo" />
-                    <Dona titulo="Distribución por sexo" etiquetaTotal="usuarios" partes={(['FEMENINO', 'MASCULINO'] as Sexo[]).map((s, i) => ({ nombre: SEXO[s], valor: c.porSexo[s] ?? 0, color: i ? '#0A6EDC' : '#051469' }))} />
-                  </Tarjeta>
-                  <Tarjeta>
-                    <EncabezadoTarjeta titulo="Por embarcadero de origen" />
-                    <BarrasHorizontales items={EMBARCADEROS.map((e, i) => ({ nombre: EMBARCADERO[e], valor: c.porOrigen[e] ?? 0, color: ['#051469', '#0A6EDC', '#EDC92A'][i] }))} />
-                  </Tarjeta>
-                </div>
+            <div className="grid xl:grid-cols-2 gap-5 items-start">
+              <Tarjeta className='h-full'>
+                <EncabezadoTarjeta titulo={`Usuarios por ${AGRUPACION[c.agrupacion].toLowerCase()}`} subtitulo={c.agrupacion === 'SEMANA' ? 'Cada punto es la semana que empieza ese lunes' : undefined} className='items-center'/>
+                <GraficoLineas titulo="Usuarios por periodo" etiquetas={c.serie.map((p) => diaMes(`${p.fecha}T12:00:00Z`))} series={[{ nombre: 'Usuarios', valores: c.serie.map((p) => p.usuarios), color: '#0A6EDC' }]} />
+              </Tarjeta>
+              <div className="flex flex-col gap-5">
+              <Tarjeta>
+                <EncabezadoTarjeta titulo="Usuarios por hora del día" subtitulo="Horario general 5:00 a. m. – 9:00 p. m." />
+                <GraficoBarras titulo="Usuarios por hora" etiquetas={c.porHora.map((h) => `${h.hora}`)} series={[{ nombre: 'Usuarios', valores: c.porHora.map((h) => h.usuarios), color: '#0A6EDC' }]} />
+              </Tarjeta>
               </div>
-              <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo="Usuarios por hora del día" subtitulo="Horario general 5:00 a. m. – 9:00 p. m." />
-                  <GraficoBarras titulo="Usuarios por hora" etiquetas={c.porHora.map((h) => `${h.hora}`)} series={[{ nombre: 'Usuarios', valores: c.porHora.map((h) => h.usuarios), color: '#0A6EDC' }]} />
+            </div>
+              <div className="grid xl:grid-cols-3 gap-5 items-center">
+                <Tarjeta className='h-full'>
+                  <EncabezadoTarjeta titulo="Distribución por sexo" />
+                  <Dona titulo="Distribución por sexo" etiquetaTotal="usuarios" partes={(['FEMENINO', 'MASCULINO'] as Sexo[]).map((s, i) => ({ nombre: SEXO[s], valor: c.porSexo[s] ?? 0, color: i ? '#0A6EDC' : '#051469' }))} />
                 </Tarjeta>
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo="Por franja horaria" />
+                <Tarjeta className='h-full self-center'>
+                  <EncabezadoTarjeta className='items-center' titulo="Por franja horaria" />
                   <BarrasHorizontales items={c.porFranjaHoraria.map((f) => ({ nombre: `${FRANJA[f.franja]} (${f.desde}–${f.hasta})`, valor: f.usuarios, color: '#013996' }))} />
+                </Tarjeta>
+                <Tarjeta className='h-full'>
+                  <EncabezadoTarjeta titulo="Por embarcadero de origen" />
+                  <BarrasHorizontales items={EMBARCADEROS.map((e, i) => ({ nombre: EMBARCADERO[e], valor: c.porOrigen[e] ?? 0, color: ['#051469', '#0A6EDC', '#EDC92A'][i] }))} />
                 </Tarjeta>
               </div>
               <Tarjeta>
