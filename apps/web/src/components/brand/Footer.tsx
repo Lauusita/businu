@@ -9,8 +9,6 @@ export function PiePagina({
   className?: string
 }) {
   const anio = new Date().getFullYear()
-  // Misma caja para los dos logos: así quedan del mismo tamaño visual.
-  const caja = 'h-10 sm:h-12 w-[120px] sm:w-[144px] flex items-center justify-center'
   return (
     <footer
       className={cn(
