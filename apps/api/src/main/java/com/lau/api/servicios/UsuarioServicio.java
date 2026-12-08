@@ -47,8 +47,9 @@ public class UsuarioServicio {
 
         Personal registrador = personalRepositorio.findById(personalId)
                 .orElseThrow(() -> new NotFoundException("Personal no encontrado"));
-        if (registrador.getRol() != Rol.TAQUILLERO && registrador.getRol() != Rol.SUPERVISOR) {
-            throw new ForbiddenException("Solo taquilleros y supervisores registran usuarios transportados");
+        // Registrar pasajeros es tarea exclusiva de la taquilla (ni el operador ni el supervisor los cuentan)
+        if (registrador.getRol() != Rol.TAQUILLERO) {
+            throw new ForbiddenException("Solo el taquillero registra usuarios transportados");
         }
 
 

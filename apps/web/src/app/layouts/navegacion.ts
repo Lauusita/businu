@@ -19,7 +19,7 @@ export const MENU: GrupoMenu[] = [
       { a: '/viajes', etiqueta: 'Operación', icono: Route, permiso: 'viajes.ver', activoEn: ['/viajes', '/novedades'] },
       { a: '/embarcaciones', etiqueta: 'Embarcaciones', icono: Ship, permiso: 'embarcaciones.ver' },
       { a: '/infraestructura', etiqueta: 'Embarcaderos e infraestructura', icono: Anchor, permiso: 'infraestructura.ver' },
-      { a: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, permiso: 'usuarios.registrar' },
+      { a: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, permiso: 'usuarios.ver' },
       { a: '/personal', etiqueta: 'Personal', icono: IdCard, permiso: 'personal' },
       { a: '/combustible', etiqueta: 'Combustible', icono: Fuel, permiso: 'combustible' },
       { a: '/mantenimiento', etiqueta: 'Mantenimiento', icono: Wrench, permiso: 'mantenimiento.registrar' },

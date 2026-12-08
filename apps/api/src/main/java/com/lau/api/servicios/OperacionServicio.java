@@ -228,10 +228,9 @@ public class OperacionServicio {
 
     private Personal exigirRegistradorDePasajeros(Operacion op, UUID usuarioId) {
         Personal p = buscarPersonal(usuarioId);
-        boolean autorizado = p.getRol() == Rol.TAQUILLERO || p.getRol() == Rol.SUPERVISOR
-                || (p.getRol() == Rol.OPERADOR_EMBARCACION && op.esTripulante(p));
-        if (!autorizado) {
-            throw new ForbiddenException("Registran desembarques el taquillero, el supervisor o un operador de la tripulación");
+        // Igual que el registro de pasajeros: solo la taquilla cuenta pasajeros
+        if (p.getRol() != Rol.TAQUILLERO) {
+            throw new ForbiddenException("Solo el taquillero registra desembarques");
         }
         return p;
     }

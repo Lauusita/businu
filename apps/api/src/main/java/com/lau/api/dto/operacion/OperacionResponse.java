@@ -16,6 +16,7 @@ import com.lau.api.dto.comun.NovedadMecanicaDTO;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OperacionResponse(
         UUID id,
+        String codigo,                        // número legible: inicial embarcación + ddMM + HHmm
         EmbarcacionResumen embarcacion,
         String embarcaderoOrigen,
         String embarcaderoDestino,

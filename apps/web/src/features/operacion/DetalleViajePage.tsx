@@ -26,11 +26,12 @@ import {
   CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
   type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
-import { codigoCorto, decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
+import { decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
 import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } from './AccionesViaje'
 import { DialogoDesembarque } from './Desembarque'
+import { DialogoEmbarque } from './DialogoEmbarque'
 import { paradasIntermedias } from './desembarque-utils'
 
 const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string }[] = [
@@ -58,11 +59,12 @@ export function DetalleViajePage() {
   if (q.isLoading) return <Pagina titulo="Bitácora de viaje"><Cargando alto={320} /></Pagina>
   if (q.error || !q.data) return <Pagina titulo="Bitácora de viaje"><Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta></Pagina>
   const op = q.data
-  const codigo = codigoCorto('V', op.id)
+  const codigo = op.codigo
   const enCurso = op.estado === 'EN_CURSO'
   const editable = enCurso && puedeEditar
   const desembarcable = enCurso && puedeDesembarcar && paradasIntermedias(op).length > 0
-  const embarcable = enCurso && puedeEmbarcar && paradasIntermedias(op).length > 0
+  // Se embarca en el origen y en cualquier parada intermedia, así que no depende de que haya paradas
+  const embarcable = enCurso && puedeEmbarcar
   const cerrar = () => setDialogo(null)
   const novedadesTexto = textoReal(op.novedades)
   const observaciones = textoReal(op.observaciones)
@@ -243,13 +245,13 @@ export function DetalleViajePage() {
               <p className="m-0 text-[13px] text-texto-2">Sin cargue de combustible asociado a esta operación.</p>
             )}
           </Tarjeta>
-          <Comunicaciones referenciaTipo="OPERACION" referenciaId={op.id} asuntoSugerido={`Novedad en el viaje ${codigo} · ${EMBARCACION[op.embarcacion.nombre]}`} />
+          <Comunicaciones referenciaTipo="OPERACION" referenciaId={op.id} />
           <Trazabilidad tipo="OPERACION" id={op.id} />
         </div>
       </div>
 
       {desembarcable && <DialogoDesembarque op={op} abierto={dialogo === 'desembarque'} onCerrar={cerrar} />}
-      {/* {embarcable && <DialogoEmbarque op={op} abierto={dialogo === 'embarque'} onCerrar={cerrar} />} */}
+      {embarcable && <DialogoEmbarque op={op} abierto={dialogo === 'embarque'} onCerrar={cerrar} />}
       {editable && (
         <>
           <DialogoFinalizar op={op} abierto={dialogo === 'finalizar'} onCerrar={cerrar} />

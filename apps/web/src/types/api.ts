@@ -166,6 +166,38 @@ export interface HojaDeVidaResponse {
   proximaIntervencion?: Instant
   costoTotalMantenimiento: number
   intervenciones: MantenimientoResponse[]
+  /** Actividad de la bitácora de zarpes de la embarcación. */
+  zarpes: ResumenZarpes
+  /** Zarpes con novedades (los 50 más recientes; el total está en zarpes.conNovedades). */
+  novedadesZarpes: NovedadZarpe[]
+}
+export interface ResumenZarpes {
+  total: number
+  finalizados: number
+  suspendidos: number
+  enCurso: number
+  horasNavegacion: number
+  horasMotor: number
+  pasajeros: number
+  ultimoZarpe?: Instant
+  conNovedades: number
+}
+export interface NovedadZarpe {
+  operacionId: UUID
+  codigo: string
+  fechaHoraInicio: Instant
+  origen: string
+  destino: string
+  estado: EstadoOperacion
+  estadoNave: EstadoNave
+  verificacionConforme: boolean
+  verificacionNoConforme: string[]
+  justificacionVerificacion?: string
+  condicionesMecanicas: NovedadMecanicaDTO[]
+  novedades?: string
+  causaSuspension?: string
+  detalleSuspension?: string
+  registradoPor: string
 }
 
 // ---------- Suspensiones ----------
@@ -228,6 +260,8 @@ export interface SuspenderOperacionRequest {
 }
 export interface OperacionResumen {
   id: UUID
+  /** Número legible del viaje: inicial de la embarcación + ddMM + HHmm del zarpe (p. ej. B-0812-0630). */
+  codigo: string
   embarcacion: Embarcaciones
   embarcaderoOrigen: string
   embarcaderoDestino: string
@@ -238,6 +272,8 @@ export interface OperacionResumen {
 }
 export interface OperacionResponse {
   id: UUID
+  /** Número legible del viaje: inicial de la embarcación + ddMM + HHmm del zarpe (p. ej. B-0812-0630). */
+  codigo: string
   embarcacion: { id: UUID; nombre: Embarcaciones; patente: string }
   embarcaderoOrigen: string
   embarcaderoDestino: string

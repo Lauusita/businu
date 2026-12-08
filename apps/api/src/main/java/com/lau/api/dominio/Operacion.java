@@ -29,6 +29,18 @@ public class Operacion extends BaseEntity {
     public static final String SIN_OBSERVACIONES = "Sin observaciones";
     public static final String NO_APLICA = "No aplica";
 
+    private static final java.time.format.DateTimeFormatter FORMATO_CODIGO =
+            java.time.format.DateTimeFormatter.ofPattern("ddMM-HHmm").withZone(java.time.ZoneId.of("America/Bogota"));
+
+    /**
+     * Número legible del viaje: inicial de la embarcación + día y mes + hora y minuto del zarpe (hora de
+     * Colombia), p. ej. «B-0812-0630» = Betanci, 8 de diciembre, 6:30 a. m. Una embarcación no puede
+     * zarpar dos veces en el mismo minuto, así que identifica el viaje sin depender del UUID.
+     */
+    public String codigo() {
+        return embarcacion.getNombre().name().charAt(0) + "-" + FORMATO_CODIGO.format(fechaHoraInicio);
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String novedades = SIN_NOVEDADES;
 

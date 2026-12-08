@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Mail, RefreshCw, Send } from 'lucide-react'
+import { ChevronDown, Mail, RefreshCw, Send } from 'lucide-react'
 import { Cargando, ErrorCarga, ErrorFormulario } from '../../components/feedback/Estados'
 import { useAvisos } from '../../components/feedback/avisos-context'
 import { Alerta } from '../../components/ui/Alerta'
@@ -23,29 +23,42 @@ import { useDestinatario, usePuedeComunicar } from './comunicaciones-hooks'
 
 const claveLista = (tipo: TipoReferenciaFalla, id: string) => ['comunicaciones', tipo, id]
 
+/** Qué datos del registro arma el servidor en el correo, según el tipo. */
+const CONTENIDO: Record<TipoReferenciaFalla, string> = {
+  OPERACION: 'los datos del viaje, la verificación previa, las condiciones mecánicas, las novedades de la bitácora y la suspensión (si la hubo)',
+  SUSPENSION: 'la embarcación, la causa, el detalle, la autoridad y desde cuándo está fuera de servicio',
+  MANTENIMIENTO: 'el tipo de mantenimiento, el sistema intervenido, las actividades, las novedades encontradas y las recomendaciones',
+  INFRAESTRUCTURA: 'el lugar, el componente, el estado, la severidad, la descripción y las acciones realizadas',
+}
+
 /**
  * Formulario de comunicación (para usarlo dentro de un modal o en línea). Si el envío falla, se queda
  * abierto mostrando la causa y permite reintentar; si queda ENVIADO llama a onEnviado.
  */
-export function FormularioComunicar({ referenciaTipo, referenciaId, asuntoSugerido = '', onEnviado, onCancelar, enLinea }: {
+export function FormularioComunicar({ referenciaTipo, referenciaId, onEnviado, onCancelar, enLinea }: {
   referenciaTipo: TipoReferenciaFalla
   referenciaId: string
-  asuntoSugerido?: string
   onEnviado: (c: ComunicacionResponse) => void
   onCancelar: () => void
   enLinea?: boolean
 }) {
   const queryClient = useQueryClient()
   const destinatario = useDestinatario()
-  const generado = referenciaTipo === 'INFRAESTRUCTURA'
-  const [asunto, setAsunto] = useState(asuntoSugerido)
+  const infra = referenciaTipo === 'INFRAESTRUCTURA'
+  // El servidor arma el correo a partir del registro; aquí se muestra tal cual antes de enviarlo
+  const vista = useQuery({
+    queryKey: ['comunicaciones', 'vista-previa', referenciaTipo, referenciaId],
+    queryFn: () => comunicacionesService.vistaPrevia(referenciaTipo, referenciaId),
+    staleTime: 0,
+  })
+  const [verCorreo, setVerCorreo] = useState(false)
+  const [asunto, setAsunto] = useState('')
   const [mensaje, setMensaje] = useState('')
-  const [intentado, setIntentado] = useState(false)
   const [fallida, setFallida] = useState<ComunicacionResponse | null>(null)
 
   const terminar = (c: ComunicacionResponse) => {
     queryClient.invalidateQueries({ queryKey: claveLista(referenciaTipo, referenciaId) })
-    if (generado) queryClient.invalidateQueries({ queryKey: ['infraestructura'] })
+    if (infra) queryClient.invalidateQueries({ queryKey: ['infraestructura'] })
     if (c.estado === 'ENVIADO') onEnviado(c)
     else setFallida(c)
   }
@@ -59,9 +72,6 @@ export function FormularioComunicar({ referenciaTipo, referenciaId, asuntoSugeri
   })
   const reintentar = useMutation({ mutationFn: (id: string) => comunicacionesService.reintentar(id), onSuccess: terminar })
 
-  const errores: Record<string, string> = {}
-  if (!generado && !asunto.trim()) errores.asunto = 'Escriba el asunto'
-  if (!generado && !mensaje.trim()) errores.mensaje = 'Escriba el mensaje'
   const sinDestinatario = destinatario.isSuccess && !destinatario.data?.destinatario
   const ocupado = enviar.isPending || reintentar.isPending
 
@@ -74,7 +84,7 @@ export function FormularioComunicar({ referenciaTipo, referenciaId, asuntoSugeri
         </Boton>
       ) : (
         <Boton variante="institucional" icono={<Send className="size-4" />} cargando={enviar.isPending} disabled={sinDestinatario}
-          onClick={() => { setIntentado(true); if (!Object.keys(errores).length) enviar.mutate() }}>
+          onClick={() => enviar.mutate()}>
           Enviar correo
         </Boton>
       )}
@@ -96,19 +106,32 @@ export function FormularioComunicar({ referenciaTipo, referenciaId, asuntoSugeri
           Solicite al administrador configurar CORREO_SUPERVISOR en el servidor.
         </Alerta>
       )}
-      {generado && !fallida && (
-        <p className="m-0 text-[13px] text-texto-2">
-          El correo incluye automáticamente los datos del registro (lugar, componente, estado, severidad, descripción y acciones).
-          La novedad queda como <b>comunicada</b> solo si el correo se envía.
-        </p>
-      )}
       {!fallida && (
         <>
-          <Campo etiqueta="Asunto" obligatorio={!generado} opcional={generado} ayuda={generado ? 'Si lo deja vacío se genera a partir del registro' : undefined} error={intentado ? errores.asunto : undefined}>
-            {(p) => <Entrada {...p} maxLength={200} value={asunto} onChange={(e) => setAsunto(e.target.value)} />}
+          <p className="m-0 text-[13px] text-texto-2">
+            No tiene que redactar nada: el correo se arma solo con {CONTENIDO[referenciaTipo]}.
+            {infra && <> La novedad queda como <b>comunicada</b> solo si el correo se envía.</>}
+          </p>
+          <div className="rounded-[12px] border border-borde">
+            <button type="button" onClick={() => setVerCorreo((v) => !v)} aria-expanded={verCorreo}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left text-[13px] font-bold text-azul bg-transparent border-0 cursor-pointer">
+              <span className="min-w-0 truncate">{vista.data ? vista.data.asunto : 'Correo que se enviará'}</span>
+              <ChevronDown className={`size-4 flex-none transition-transform ${verCorreo ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {verCorreo && (
+              <div className="border-t border-borde px-3.5 py-3">
+                {vista.isLoading ? <Cargando alto={60} /> : vista.error ? <ErrorCarga error={vista.error} /> : (
+                  <pre className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap break-words font-[inherit] text-[12.5px] text-negro">{vista.data?.mensaje}</pre>
+                )}
+              </div>
+            )}
+          </div>
+          <Campo etiqueta="Asunto" opcional ayuda="Si lo deja vacío se usa el asunto generado">
+            {(p) => <Entrada {...p} maxLength={200} value={asunto} placeholder={vista.data?.asunto} onChange={(e) => setAsunto(e.target.value)} />}
           </Campo>
-          <Campo etiqueta={generado ? 'Nota adicional' : 'Mensaje'} obligatorio={!generado} opcional={generado} error={intentado ? errores.mensaje : undefined}>
-            {(p) => <AreaTexto {...p} maxLength={4000} rows={generado ? 3 : 6} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />}
+          <Campo etiqueta="Nota adicional" opcional ayuda="Va al inicio del correo, antes de los datos del registro">
+            {(p) => <AreaTexto {...p} maxLength={4000} rows={3} value={mensaje} onChange={(e) => setMensaje(e.target.value)}
+              placeholder="Por ejemplo: qué necesita del supervisor o qué medidas ya se tomaron" />}
           </Campo>
         </>
       )}
@@ -130,10 +153,9 @@ function PieFormulario({ children }: { children: ReactNode }) {
 }
 
 /** Modal de comunicación: se cierra solo cuando el correo queda enviado. */
-export function DialogoComunicar({ referenciaTipo, referenciaId, asuntoSugerido, abierto, onCerrar, onEnviado }: {
+export function DialogoComunicar({ referenciaTipo, referenciaId, abierto, onCerrar, onEnviado }: {
   referenciaTipo: TipoReferenciaFalla
   referenciaId: string
-  asuntoSugerido?: string
   abierto: boolean
   onCerrar: () => void
   onEnviado?: (c: ComunicacionResponse) => void
@@ -142,7 +164,7 @@ export function DialogoComunicar({ referenciaTipo, referenciaId, asuntoSugerido,
   if (!abierto) return null
   return (
     <Modal abierto onCerrar={onCerrar} titulo="Comunicar al supervisor del contrato" subtitulo="Se envía por correo y queda constancia del envío (§7.1.12).">
-      <FormularioComunicar referenciaTipo={referenciaTipo} referenciaId={referenciaId} asuntoSugerido={asuntoSugerido}
+      <FormularioComunicar referenciaTipo={referenciaTipo} referenciaId={referenciaId}
         onCancelar={onCerrar}
         onEnviado={(c) => { avisar('Correo enviado al supervisor del contrato.', 'exito'); onEnviado?.(c); onCerrar() }} />
     </Modal>
@@ -195,7 +217,7 @@ export function ListaComunicaciones({ referenciaTipo, referenciaId, vacio = 'Aú
 }
 
 /** Tarjeta de comunicaciones de un registro (viaje, suspensión, mantenimiento…), con botón para comunicar. */
-export function Comunicaciones({ referenciaTipo, referenciaId, asuntoSugerido }: { referenciaTipo: TipoReferenciaFalla; referenciaId: string; asuntoSugerido: string }) {
+export function Comunicaciones({ referenciaTipo, referenciaId }: { referenciaTipo: TipoReferenciaFalla; referenciaId: string }) {
   const permitido = usePuedeComunicar(referenciaTipo)
   const [abierto, setAbierto] = useState(false)
   if (!permitido) return null
@@ -203,7 +225,7 @@ export function Comunicaciones({ referenciaTipo, referenciaId, asuntoSugerido }:
     <Tarjeta>
       <EncabezadoTarjeta titulo="Comunicaciones al supervisor" icono={<Mail />} acciones={<Boton variante="suave" pequeno icono={<Send className="size-3.5" />} onClick={() => setAbierto(true)}>Comunicar</Boton>} />
       <ListaComunicaciones referenciaTipo={referenciaTipo} referenciaId={referenciaId} />
-      <DialogoComunicar abierto={abierto} onCerrar={() => setAbierto(false)} referenciaTipo={referenciaTipo} referenciaId={referenciaId} asuntoSugerido={asuntoSugerido} />
+      <DialogoComunicar abierto={abierto} onCerrar={() => setAbierto(false)} referenciaTipo={referenciaTipo} referenciaId={referenciaId} />
     </Tarjeta>
   )
 }

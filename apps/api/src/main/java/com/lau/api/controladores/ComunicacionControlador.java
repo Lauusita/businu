@@ -43,6 +43,14 @@ public class ComunicacionControlador {
     }
 
     /** A quién llegan las comunicaciones (el correo del supervisor del contrato), o 204 si no está configurado. */
+    /** Asunto y cuerpo que se generarán a partir del registro, para revisarlos antes de enviar. */
+    @GetMapping("/vista-previa")
+    public ComunicacionServicio.Contenido vistaPrevia(@RequestParam TipoReferenciaFalla referenciaTipo,
+                                                      @RequestParam UUID referenciaId,
+                                                      @AuthenticationPrincipal PersonalAuth auth) {
+        return servicio.vistaPrevia(referenciaTipo, referenciaId, auth.id());
+    }
+
     @GetMapping("/destinatario")
     public ResponseEntity<Map<String, String>> destinatario() {
         String d = servicio.destinatarioConfigurado();

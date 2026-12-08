@@ -18,7 +18,7 @@ import {
   EMBARCACION, EMBARCADERO, EMBARCADEROS, GRUPO_ETARIO, TIPO_DISCAPACIDAD, TIPO_DISCAPACIDAD_AYUDA, embarcaderoDesdeDescripcion,
   type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
-import { ahoraLocal, codigoCorto, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
+import { ahoraLocal, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
 import { BarraOcupacion, PasoDesembarque } from '../operacion/Desembarque'
 
 const GRUPOS = Object.keys(GRUPO_ETARIO) as GrupoEtario[]
@@ -66,7 +66,7 @@ export function RegistroUsuariosPage() {
  * - Con `viajeFijo` (dentro de la bitácora): el viaje ya está definido y el abordaje se limita al
  *   origen y a las paradas intermedias del recorrido.
  */
-export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse }) {
+export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: OperacionResponse; onRegistrado?: () => void }) {
   const queryClient = useQueryClient()
   const { avisar } = useAvisos()
   const [abordaje, setAbordaje] = useState<Embarcaderos | ''>('')
@@ -124,6 +124,7 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
       queryClient.invalidateQueries({ queryKey: ['operaciones'] })
       avisar(`Abordaje registrado: ${entero(r.usuariosTransportados)} usuario(s).`)
       limpiar()
+      onRegistrado?.()
     },
   })
 
@@ -142,14 +143,13 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
     })
   }
 
-  return (
-    <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
+  const formulario = (
       <div className="flex flex-col gap-5 min-w-0">
         <Tarjeta>
           <EncabezadoTarjeta
             titulo={viajeFijo ? 'Embarcadero de abordaje' : 'Embarcadero y viaje'}
             subtitulo={viajeFijo ? 'Seleccione dónde abordan los usuarios de este viaje' : 'Seleccione dónde está registrando y el viaje que está abordando'}
-            acciones={op.data && <Insignia tono="info">Viaje {codigoCorto('V', op.data.id)} · abordando</Insignia>}
+            acciones={op.data && <Insignia tono="info">Viaje {op.data.codigo} · abordando</Insignia>}
           />
           <div className={`grid gap-4 ${viajeFijo ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             <Campo etiqueta="Embarcadero de abordaje" obligatorio>
@@ -168,7 +168,7 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
                 {(p) => (
                   <Selector {...p} disabled={!abordaje} vacio={!abordaje ? 'Elija el embarcadero' : abiertas.isLoading ? 'Cargando…' : 'Seleccione…'} value={operacionId}
                     onChange={(e) => { setOperacionId(e.target.value); setPorDestino({}) }}
-                    opciones={(abiertas.data ?? []).map((o) => ({ valor: o.id, etiqueta: `${codigoCorto('V', o.id)} · ${EMBARCACION[o.embarcacion]} · ${hora(o.fechaHoraInicio)}` }))} />
+                    opciones={(abiertas.data ?? []).map((o) => ({ valor: o.id, etiqueta: `${o.codigo} · ${EMBARCACION[o.embarcacion]} · ${hora(o.fechaHoraInicio)}` }))} />
                 )}
               </Campo>
             )}
@@ -268,13 +268,21 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
           <ErrorFormulario error={registrar.error} />
         </Tarjeta>
       </div>
+  )
+
+  // Dentro de la bitácora (modal de embarque) basta el formulario: el viaje ya está a la vista
+  if (viajeFijo) return formulario
+
+  return (
+    <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
+      {formulario}
 
       <div className="flex flex-col gap-5 min-w-0">
         <Tarjeta>
           <EncabezadoTarjeta titulo="Viaje en abordaje" icono={<Route />} />
           {!operacionId ? <p className="m-0 text-[13px] text-texto-2">Seleccione un viaje en curso.</p> : op.isLoading ? <Cargando alto={60} /> : op.error ? <ErrorCarga error={op.error} /> : op.data && (
             <>
-              <div className="flex items-center gap-2 font-bold"><Ship className="size-4 text-azul" />{EMBARCACION[op.data.embarcacion.nombre]} · {codigoCorto('V', op.data.id)}</div>
+              <div className="flex items-center gap-2 font-bold"><Ship className="size-4 text-azul" />{EMBARCACION[op.data.embarcacion.nombre]} · {op.data.codigo}</div>
               <div className="text-[13px] text-texto-2">{op.data.embarcaderoOrigen} → {op.data.embarcaderoDestino}</div>
               <div className="flex items-end justify-between">
                 <span className="text-[12px] text-texto-2">Registrados en el viaje</span>

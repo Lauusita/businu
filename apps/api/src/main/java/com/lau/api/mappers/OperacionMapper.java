@@ -30,6 +30,7 @@ public class OperacionMapper {
         VerificacionPrevia v = o.getVerificacion();
         return new OperacionResponse(
                 o.getId(),
+                o.codigo(),
                 new EmbarcacionResumen(o.getEmbarcacion().getId(), o.getEmbarcacion().getNombre(),
                         o.getEmbarcacion().getPatente()),
                 o.getEmbarcaderoOrigen().getDescripcion(),
@@ -106,7 +107,7 @@ public class OperacionMapper {
     }
 
     public OperacionResumen toResumen(Operacion o) {
-        return new OperacionResumen(o.getId(), o.getEmbarcacion().getNombre(), o.getEmbarcaderoOrigen().getDescripcion(),
+        return new OperacionResumen(o.getId(), o.codigo(), o.getEmbarcacion().getNombre(), o.getEmbarcaderoOrigen().getDescripcion(),
                 o.getEmbarcaderoDestino().getDescripcion(), o.getFechaHoraInicio(), o.getFechaHoraFin(), o.getEstado(),
                 o.totalUsuariosTransportados());
     }
