@@ -11,5 +11,6 @@ import java.time.Instant;
 public record DesembarqueRequest(
         @NotNull Embarcaderos embarcadero,
         @Min(1) @Max(500) int cantidad,
+        @Min(0) Integer conBicicleta,           // opcional: de los que bajan, cuántos con bicicleta
         @PastOrPresent Instant fechaHora) {     // opcional: momento de captura en el dispositivo
 }

@@ -34,6 +34,7 @@ export function UsuariosPage() {
 }
 
 function Caracterizacion() {
+  const puedeRegistrar = usePermiso('usuarios.registrar')
   const [borrador, setBorrador] = useState<Filtros>({ desde: inicioMes(), hasta: hoyISO(), agrupacion: 'DIA' })
   const [filtros, setFiltros] = useState<Filtros>(borrador)
   const [pagina, setPagina] = useState(0)
@@ -53,7 +54,7 @@ function Caracterizacion() {
       titulo="Caracterización de usuarios"
       migas={[{ etiqueta: 'Usuarios' }, { etiqueta: 'Caracterización' }]}
       descripcion="Comportamiento de la demanda y características generales de uso del servicio."
-      acciones={<><Boton variante="suave" a="/usuarios/registro" icono={<Plus className="size-4" />}>Registrar usuario</Boton><BotonExportar conjunto="PASAJEROS" /></>}
+      acciones={<>{puedeRegistrar && <Boton variante="suave" a="/usuarios/registro" icono={<Plus className="size-4" />}>Registrar usuario</Boton>}<BotonExportar conjunto="PASAJEROS" /></>}
     >
       <Tarjeta>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_0.8fr_auto] items-end">

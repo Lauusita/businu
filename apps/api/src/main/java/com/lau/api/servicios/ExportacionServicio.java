@@ -132,7 +132,8 @@ public class ExportacionServicio {
 
 
     static final String VIAJES = """
-            SELECT to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
+            SELECT left(e.nombre, 1) || '-' || to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'DDMM-HH24MI') AS "Viaje",
+                   to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
                    e.nombre AS "Embarcación", o.embarcadero_origen AS "Origen", o.embarcadero_destino AS "Destino",
                    to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'HH24:MI') AS "Zarpe",
                    to_char(o.fecha_hora_fin AT TIME ZONE :zona, 'HH24:MI') AS "Llegada o suspensión",
@@ -173,6 +174,7 @@ public class ExportacionServicio {
         return """
                 SELECT to_char(u.fecha_hora AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
                        to_char(u.fecha_hora AT TIME ZONE :zona, 'HH24:MI') AS "Hora",
+                       left(e.nombre, 1) || '-' || to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'DDMM-HH24MI') AS "Viaje",
                        e.nombre AS "Embarcación", o.estado AS "Estado del viaje",
                        u.embarcadero_abordaje AS "Embarcadero de abordaje", u.usuarios_transportados AS "Usuarios",
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'FEMENINO'), 0) AS "Mujeres",

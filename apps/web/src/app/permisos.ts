@@ -10,7 +10,7 @@ export type Permiso =
   | 'embarcaciones.ver' | 'embarcaciones.hojaVidaPdf' | 'embarcaciones.horometro' | 'embarcaciones.suspender'
   | 'embarcaciones.levantar'
   | 'infraestructura.ver' | 'infraestructura.comunicar' | 'infraestructura.cerrar'
-  | 'usuarios.registrar' | 'usuarios.caracterizacion'
+  | 'usuarios.ver' | 'usuarios.registrar' | 'usuarios.caracterizacion'
   | 'personal'
   | 'combustible'
   | 'mantenimiento.registrar'
@@ -37,7 +37,8 @@ const MATRIZ: Record<Permiso, Rol[]> = {
   'infraestructura.ver': TODOS,
   'infraestructura.comunicar': TODOS,   // cualquiera que registre la novedad la puede comunicar
   'infraestructura.cerrar': SUP,
-  'usuarios.registrar': TODOS,
+  'usuarios.ver': ['SUPERVISOR', 'TAQUILLERO'], // supervisor: caracterización · taquillero: registro
+  'usuarios.registrar': TAQ,           // solo el taquillero registra pasajeros y desembarques (el operador no)
   'usuarios.caracterizacion': SUP,
   personal: SUP,
   combustible: SUP_OP,

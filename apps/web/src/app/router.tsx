@@ -56,7 +56,7 @@ export const router = createBrowserRouter([
       { path: 'infraestructura', element: conPermiso('infraestructura.ver', <EmbarcaderosPage />) },
       { path: 'infraestructura/embarcaderos/:codigo', element: conPermiso('infraestructura.ver', <DetalleEmbarcaderoPage />) },
       { path: 'infraestructura/ayudas', element: conPermiso('infraestructura.ver', <AyudasPage />) },
-      { path: 'usuarios', element: conPermiso('usuarios.registrar', <UsuariosPage />) },
+      { path: 'usuarios', element: conPermiso('usuarios.ver', <UsuariosPage />) },
       { path: 'usuarios/registro', element: conPermiso('usuarios.registrar', <RegistroUsuariosPage />) },
       { path: 'personal', element: conPermiso('personal', <PersonalPage />) },
       { path: 'personal/:id', element: conPermiso('personal', <ColaboradorPage />) },

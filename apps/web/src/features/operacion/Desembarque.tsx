@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, Trash2, UsersRound } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Bike, Minus, Plus, Trash2, UsersRound } from 'lucide-react'
 import { ErrorFormulario } from '../../components/feedback/Estados'
 import { useAvisos } from '../../components/feedback/avisos-context'
 import { Alerta } from '../../components/ui/Alerta'
@@ -19,6 +19,17 @@ const tramoDe = (op: OperacionResponse, e: Embarcaderos) => op.ocupacion?.find((
 
 /** Cuántos pueden bajar todavía en la parada: los que venían menos los ya registrados. */
 const maximoDesembarque = (t: OcupacionTramo) => Math.max(0, t.aBordoAlLlegar - (t.bajanRegistrados ? t.bajan : 0))
+
+/**
+ * Bicicletas que todavía pueden bajar en la parada: las que venían a bordo (las que quedaron al zarpar
+ * del embarcadero anterior) menos las ya registradas en desembarques de esta parada.
+ */
+const bicicletasDisponibles = (op: OperacionResponse, parada: Embarcaderos) => {
+  const tramos = op.ocupacion ?? []
+  const i = tramos.findIndex((t) => t.embarcadero === parada)
+  if (i < 1) return 0
+  return Math.max(0, tramos[i - 1].bicicletasAlZarpar - tramos[i].bicicletasBajan)
+}
 
 function useActualizarOperacion(op: OperacionResponse) {
   const queryClient = useQueryClient()
@@ -75,12 +86,17 @@ export function FormularioDesembarque({ op, parada, onRegistrado }: { op: Operac
   const t = tramoDe(op, parada)
   const declarados = t && !t.bajanRegistrados ? t.bajan : 0
   const [cantidad, setCantidad] = useState(declarados)
+  const [bicicletas, setBicicletas] = useState(0)
+  const bicisABordo = bicicletasDisponibles(op, parada)
+  const maximoBicis = Math.min(cantidad, bicisABordo)
+  const conBicicleta = Math.min(bicicletas, maximoBicis)
   const m = useMutation({
-    mutationFn: () => viajesService.desembarcar(op.id, { embarcadero: parada, cantidad }),
+    mutationFn: () => viajesService.desembarcar(op.id, { embarcadero: parada, cantidad, conBicicleta }),
     onSuccess: (r) => {
       actualizar(r)
-      avisar(`Desembarque registrado: ${entero(cantidad)} pasajero(s) en ${t?.descripcion ?? ''}.`, 'exito')
+      avisar(`Desembarque registrado: ${entero(cantidad)} pasajero(s)${conBicicleta ? `, ${entero(conBicicleta)} con bicicleta,` : ''} en ${t?.descripcion ?? ''}.`, 'exito')
       setCantidad(0)
+      setBicicletas(0)
       onRegistrado?.()
     },
   })
@@ -105,6 +121,13 @@ export function FormularioDesembarque({ op, parada, onRegistrado }: { op: Operac
         <button type="button" onClick={() => setCantidad(Math.min(declarados, maximo))} className="self-start text-[13px] font-bold text-azul cursor-pointer bg-transparent border-0 p-0 underline">
           Usar los declarados ({entero(declarados)})
         </button>
+      )}
+      {bicisABordo > 0 && cantidad > 0 && (
+        <>
+          <span className="etiqueta flex items-center gap-1.5"><Bike className="size-4 text-azul" aria-hidden />¿Cuántos bajaron con bicicleta?</span>
+          <ContadorGrande etiqueta={`Con bicicleta en ${t.descripcion}`} valor={conBicicleta} onCambio={setBicicletas} maximo={maximoBicis} />
+          <p className="m-0 text-[12.5px] text-texto-2">Vienen {entero(bicisABordo)} bicicleta(s) en el apoya bicicletas. Registrarlas libera puestos para las que suben aquí.</p>
+        </>
       )}
       {maximo === 0 && <Alerta tono="aviso">No hay pasajeros a bordo para desembarcar en esta parada.</Alerta>}
       {cantidad > 0 && <p className="m-0 text-[13px] text-texto-2">Seguirán a bordo <b className="text-negro">{entero(Math.max(0, quedan))}</b> antes de que suban los de esta parada.</p>}
@@ -135,6 +158,7 @@ function ListaDesembarques({ op, parada }: { op: OperacionResponse; parada?: Emb
           <ArrowDownToLine className="size-4 text-azul flex-none" aria-hidden />
           <span className="flex-1 min-w-0">
             <b>{entero(d.cantidad)}</b> bajaron en {d.embarcaderoDescripcion}
+            {d.conBicicleta > 0 && <span className="inline-flex items-center gap-1 ml-1.5 text-azul"><Bike className="size-3.5" aria-hidden />{entero(d.conBicicleta)}</span>}
             <span className="block text-[12px] text-texto-2 truncate">{hora(d.fechaHora)}{d.registradoPor && ` · ${d.registradoPor}`}</span>
           </span>
           {puede && (
@@ -166,6 +190,8 @@ export function PasoDesembarque({ op, parada }: { op: OperacionResponse; parada:
       <FormularioDesembarque key={`${op.id}-${parada}-${t.bajanRegistrados}`} op={op} parada={parada} />
       <ListaDesembarques op={op} parada={parada} />
       <BarraOcupacion aBordo={t.aBordoAlZarpar} capacidad={op.capacidadPasajeros} etiqueta={`A bordo al zarpar · cupo para ${entero(cupo)} más`} />
+      <BarraOcupacion aBordo={t.bicicletasAlZarpar} capacidad={op.capacidadBicicletas}
+        etiqueta={`Bicicletas · ${entero(Math.max(0, op.capacidadBicicletas - t.bicicletasAlZarpar))} puesto(s) libre(s)`} />
     </Tarjeta>
   )
 }
@@ -178,7 +204,7 @@ export function OcupacionViaje({ op, onDesembarcar }: { op: OperacionResponse; o
   return (
     <Tarjeta>
       <EncabezadoTarjeta titulo="Ocupación por tramo" icono={<UsersRound />}
-        subtitulo={`Capacidad ${entero(op.capacidadPasajeros)} · máximo a bordo ${entero(maximo)}`}
+        subtitulo={`Capacidad ${entero(op.capacidadPasajeros)} · máximo a bordo ${entero(maximo)} · apoya bicicletas ${entero(op.capacidadBicicletas)}`}
         acciones={onDesembarcar && <Boton variante="suave" pequeno icono={<ArrowDownToLine className="size-3.5" />} onClick={onDesembarcar}>Desembarcar</Boton>} />
       <ol className="m-0 p-0 list-none flex flex-col gap-3">
         {tramos.map((t, i) => {
@@ -195,9 +221,17 @@ export function OcupacionViaje({ op, onDesembarcar }: { op: OperacionResponse; o
                     </span>
                   )}
                   {!ultimo && <span className="inline-flex items-center gap-1"><ArrowUpFromLine className="size-3.5" aria-hidden />suben <b className="text-negro">{entero(t.suben)}</b></span>}
+                  {(t.bicicletasSuben > 0 || t.bicicletasBajan > 0) && (
+                    <span className="inline-flex items-center gap-1" title="Bicicletas que suben / bajan">
+                      <Bike className="size-3.5" aria-hidden />
+                      {t.bicicletasSuben > 0 && <>+<b className="text-negro">{entero(t.bicicletasSuben)}</b></>}
+                      {t.bicicletasBajan > 0 && <> −<b className="text-negro">{entero(t.bicicletasBajan)}</b></>}
+                    </span>
+                  )}
                 </span>
               </div>
               {!ultimo && <BarraOcupacion aBordo={t.aBordoAlZarpar} capacidad={op.capacidadPasajeros} etiqueta="A bordo al zarpar" />}
+              {!ultimo && t.bicicletasAlZarpar > 0 && <BarraOcupacion aBordo={t.bicicletasAlZarpar} capacidad={op.capacidadBicicletas} etiqueta="Bicicletas al zarpar" />}
             </li>
           )
         })}

@@ -213,7 +213,8 @@ public class OperacionServicio {
         Personal quien = exigirRegistradorDePasajeros(op, usuarioId);
         Instant momento = ahoraSiNulo(r.fechaHora());
         horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "hora del desembarque");
-        op.registrarDesembarque(r.embarcadero(), r.cantidad(), momento, quien);
+        op.registrarDesembarque(r.embarcadero(), r.cantidad(), r.conBicicleta() == null ? 0 : r.conBicicleta(),
+                momento, quien);
         return mapper.toResponse(op);
     }
 
@@ -227,10 +228,9 @@ public class OperacionServicio {
 
     private Personal exigirRegistradorDePasajeros(Operacion op, UUID usuarioId) {
         Personal p = buscarPersonal(usuarioId);
-        boolean autorizado = p.getRol() == Rol.TAQUILLERO || p.getRol() == Rol.SUPERVISOR
-                || (p.getRol() == Rol.OPERADOR_EMBARCACION && op.esTripulante(p));
-        if (!autorizado) {
-            throw new ForbiddenException("Registran desembarques el taquillero, el supervisor o un operador de la tripulación");
+        // Igual que el registro de pasajeros: solo la taquilla cuenta pasajeros
+        if (p.getRol() != Rol.TAQUILLERO) {
+            throw new ForbiddenException("Solo el taquillero registra desembarques");
         }
         return p;
     }

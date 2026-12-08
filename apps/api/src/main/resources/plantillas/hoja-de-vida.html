@@ -66,5 +66,30 @@
     <td class="n" th:text="${'$' + fmt.numero(i.costoTotal)}"/>
   </tr>
 </table>
+
+<h2>Actividad de zarpes (bitácora)</h2>
+<table>
+  <tr><th>Zarpes</th><th>Finalizados</th><th>Suspendidos</th><th>En curso</th><th class="n">Horas de navegación</th><th class="n">Horas de motor</th><th class="n">Pasajeros</th><th>Último zarpe</th><th>Con novedades</th></tr>
+  <tr><td th:text="${h.zarpes.total}"/><td th:text="${h.zarpes.finalizados}"/><td th:text="${h.zarpes.suspendidos}"/><td th:text="${h.zarpes.enCurso}"/>
+    <td class="n" th:text="${fmt.numero(h.zarpes.horasNavegacion)}"/><td class="n" th:text="${fmt.numero(h.zarpes.horasMotor)}"/>
+    <td class="n" th:text="${h.zarpes.pasajeros}"/><td th:text="${fmt.fechaHora(h.zarpes.ultimoZarpe)}"/><td th:text="${h.zarpes.conNovedades}"/></tr>
+</table>
+
+<h2>Zarpes con novedades</h2>
+<p th:if="${#lists.isEmpty(h.novedadesZarpes)}">Ningún zarpe con novedades registradas.</p>
+<table th:unless="${#lists.isEmpty(h.novedadesZarpes)}">
+  <tr><th>Viaje</th><th>Fecha</th><th>Recorrido</th><th>Estado</th><th>Verificación previa</th><th>Condiciones mecánicas</th><th>Novedades</th><th>Suspensión</th></tr>
+  <tr th:each="z : ${h.novedadesZarpes}">
+    <td th:text="${z.codigo}"/>
+    <td th:text="${fmt.fechaHora(z.fechaHoraInicio)}"/>
+    <td th:text="${z.origen + ' → ' + z.destino}"/>
+    <td th:text="${z.estado.descripcion}"/>
+    <td><span th:if="${z.verificacionConforme}">Conforme</span>
+      <span th:unless="${z.verificacionConforme}" th:text="${'No conforme: ' + #strings.listJoin(z.verificacionNoConforme, ', ') + '. ' + z.justificacionVerificacion}"/></td>
+    <td><span th:if="${#lists.isEmpty(z.condicionesMecanicas)}">Ninguna</span><div th:each="n : ${z.condicionesMecanicas}" th:text="${n.condicion + ' (' + n.severidad + ')' + (n.detalle != null ? ': ' + n.detalle : '')}"/></td>
+    <td th:text="${z.novedades != null ? z.novedades : '—'}" style="white-space: pre-line"/>
+    <td th:text="${z.causaSuspension != null ? z.causaSuspension + (z.detalleSuspension != null ? ': ' + z.detalleSuspension : '') : '—'}"/>
+  </tr>
+</table>
 </body>
 </html>

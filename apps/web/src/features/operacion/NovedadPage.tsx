@@ -22,7 +22,7 @@ import {
   condicionDesdeDescripcion, nombreEmbarcadero, opciones,
   type CondicionClimatica, type CondicionMecanica, type NivelRio, type Severidad,
 } from '../../types/enums'
-import { codigoCorto, diaMes, hora, textoReal } from '../../utils/formato'
+import { diaMes, hora, textoReal } from '../../utils/formato'
 import { FormularioRegistroInfra } from '../infraestructura/FormularioRegistroInfra'
 
 type Tipo = 'MECANICA' | 'OPERACIONAL' | 'CLIMATICA' | 'INFRAESTRUCTURA'
@@ -117,10 +117,10 @@ function NovedadDeViaje({ tipo }: { tipo: Exclude<Tipo, 'INFRAESTRUCTURA'> }) {
           })
       let envio: 'ENVIADO' | 'FALLIDO' | 'PENDIENTE' | null = null
       if (comunicar) {
+        // El servidor arma el correo con toda la bitácora del viaje; aquí solo se destaca la novedad que lo motiva
         const c = await comunicacionesService.registrar({
           referenciaTipo: 'OPERACION', referenciaId: viajeId,
-          asunto: `Novedad ${tipo.toLowerCase()} · viaje ${codigoCorto('V', viajeId)} · ${EMBARCACION[r.embarcacion.nombre]}`,
-          mensaje: tipo === 'MECANICA' ? `${CONDICION_MECANICA[condicion as CondicionMecanica]} (${SEVERIDAD[severidad as Severidad]}). ${texto}` : texto,
+          mensaje: `Novedad ${tipo.toLowerCase()} recién registrada: ${tipo === 'MECANICA' ? `${CONDICION_MECANICA[condicion as CondicionMecanica]} (severidad ${SEVERIDAD[severidad as Severidad].toLowerCase()}). ${texto}` : texto}`,
         })
         envio = c.estado
       }
@@ -145,7 +145,7 @@ function NovedadDeViaje({ tipo }: { tipo: Exclude<Tipo, 'INFRAESTRUCTURA'> }) {
           <Campo etiqueta="Viaje en curso" obligatorio error={intentado ? errores.viaje : undefined}>
             {(p) => (
               <Selector {...p} vacio="Seleccione…" value={viajeId} onChange={(e) => setViajeId(e.target.value)}
-                opciones={abiertas.data.map((o) => ({ valor: o.id, etiqueta: `${codigoCorto('V', o.id)} · ${EMBARCACION[o.embarcacion]} · ${nombreEmbarcadero(o.embarcaderoOrigen)} → ${nombreEmbarcadero(o.embarcaderoDestino)} · ${hora(o.fechaHoraInicio)}` }))} />
+                opciones={abiertas.data.map((o) => ({ valor: o.id, etiqueta: `${o.codigo} · ${EMBARCACION[o.embarcacion]} · ${nombreEmbarcadero(o.embarcaderoOrigen)} → ${nombreEmbarcadero(o.embarcaderoDestino)} · ${hora(o.fechaHoraInicio)}` }))} />
             )}
           </Campo>
         )}

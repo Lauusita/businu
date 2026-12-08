@@ -16,6 +16,7 @@ import com.lau.api.dto.comun.NovedadMecanicaDTO;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OperacionResponse(
         UUID id,
+        String codigo,                        // número legible: inicial embarcación + ddMM + HHmm
         EmbarcacionResumen embarcacion,
         String embarcaderoOrigen,
         String embarcaderoDestino,
@@ -44,12 +45,13 @@ public record OperacionResponse(
         BigDecimal horasNavegacion,           // se omite mientras el viaje está en curso
         List<CargueDTO> cargues,              // R16: abastecimientos anteriores al zarpe
         int capacidadPasajeros,
+        int capacidadBicicletas,
         List<DesembarqueDTO> desembarques,    // pasajeros que bajaron en paradas intermedias
         List<OcupacionTramoDTO> ocupacion     // a bordo al zarpar de cada embarcadero del recorrido
 ) {
 
     public record DesembarqueDTO(UUID id, Embarcaderos embarcadero, String embarcaderoDescripcion, int cantidad,
-                                 Instant fechaHora, String registradoPor) { }
+                                 int conBicicleta, Instant fechaHora, String registradoPor) { }
 
     /**
      * Un embarcadero del recorrido: cuántos suben, cuántos bajan (registrados o, si no hay registro, los
@@ -57,7 +59,8 @@ public record OperacionResponse(
      */
     public record OcupacionTramoDTO(Embarcaderos embarcadero, String descripcion, boolean paradaIntermedia,
                                     int suben, int bajan, boolean bajanRegistrados, int aBordoAlLlegar,
-                                    int aBordoAlZarpar) { }
+                                    int aBordoAlZarpar, int bicicletasSuben, int bicicletasBajan,
+                                    int bicicletasAlZarpar) { }
 
     public record SuspensionDTO(CausaSuspension causa, String causaDescripcion, String detalle, String autoridad) { }
 

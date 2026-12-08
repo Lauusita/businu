@@ -18,6 +18,7 @@ public class EmbarcacionMapper {
     /** Llamar dentro de la transacción: los motores son LAZY. */
     public EmbarcacionResponse toResponse(Embarcacion e) {
         return new EmbarcacionResponse(e.getId(), e.getNombre(), e.getPatente(), e.getCapacidadPasajeros(),
+                e.getCapacidadBicicletas(),
                 estado(e),
                 e.getMotores().stream()
                         .map(m -> new EmbarcacionResponse.MotorDTO(m.getId(), m.getMarca(), m.getModelo(),

@@ -2,8 +2,14 @@ package com.lau.api.servicios;
 
 import com.lau.api.dominio.AyudaNavegacion;
 import com.lau.api.dominio.ComunicacionFalla;
+import com.lau.api.dominio.Mantenimiento;
+import com.lau.api.dominio.NovedadMecanica;
+import com.lau.api.dominio.Operacion;
 import com.lau.api.dominio.Personal;
 import com.lau.api.dominio.RegistroInfraestructura;
+import com.lau.api.dominio.SuspensionEmbarcacion;
+import com.lau.api.dominio.VerificacionPrevia;
+import com.lau.api.dominio.enums.seguimiento.Severidad;
 import com.lau.api.dominio.enums.comunicacion.EstadoEnvio;
 import com.lau.api.dominio.enums.comunicacion.TipoReferenciaFalla;
 import com.lau.api.dominio.enums.personal.Rol;
@@ -22,6 +28,8 @@ import com.lau.api.repositorio.SuspensionEmbarcacionRepositorio;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -78,24 +86,22 @@ public class ComunicacionServicio {
         exigirPermiso(quien, r.referenciaTipo());
         String destinatario = destinatario();
 
-        String asunto;
-        String mensaje;
-        if (r.referenciaTipo() == TipoReferenciaFalla.INFRAESTRUCTURA) {
-            Contenido c = contenidoInfraestructura(r.referenciaId(), quien);
-            asunto = vacio(r.asunto()) ? c.asunto() : r.asunto();
-            mensaje = vacio(r.mensaje()) ? c.mensaje() : r.mensaje() + "\n\n" + c.mensaje();
-        } else {
-            exigirReferencia(r.referenciaTipo(), r.referenciaId());
-            if (vacio(r.asunto()) || vacio(r.mensaje())) {
-                throw new BusinessException("Indique el asunto y el mensaje de la comunicación");
-            }
-            asunto = r.asunto();
-            mensaje = r.mensaje() + pie(quien, Instant.now());
-        }
+        // El correo se arma siempre desde el registro: quien comunica solo puede cambiar el asunto y agregar una nota
+        Contenido generado = contenido(r.referenciaTipo(), r.referenciaId(), quien);
+        String asunto = vacio(r.asunto()) ? generado.asunto() : r.asunto().trim();
+        String mensaje = vacio(r.mensaje()) ? generado.mensaje()
+                : "Nota de quien comunica:\n" + r.mensaje().trim() + "\n\n" + generado.mensaje();
 
         ComunicacionFalla c = comunicaciones.save(new ComunicacionFalla(r.referenciaTipo(), r.referenciaId(),
                 destinatario, asunto, mensaje, quien));
         return toResponse(enviar(c, quien), quien);
+    }
+
+    /** Lo que se enviará (asunto y cuerpo generados), para mostrarlo antes de enviar. */
+    public Contenido vistaPrevia(TipoReferenciaFalla tipo, UUID referenciaId, UUID usuarioId) {
+        Personal quien = buscarPersonal(usuarioId);
+        exigirPermiso(quien, tipo);
+        return contenido(tipo, referenciaId, quien);
     }
 
     /** Reintenta una comunicación que falló (p. ej. cuando se configura o se recupera el servidor SMTP). */
@@ -156,19 +162,147 @@ public class ComunicacionServicio {
         }
     }
 
-    private void exigirReferencia(TipoReferenciaFalla tipo, UUID id) {
-        boolean existe = switch (tipo) {
-            case OPERACION -> operaciones.existsById(id);
-            case SUSPENSION -> suspensiones.existsById(id);
-            case MANTENIMIENTO -> mantenimientos.existsById(id);
-            case INFRAESTRUCTURA -> registrosInfra.existsById(id);
+    public record Contenido(String asunto, String mensaje) { }
+
+    private Contenido contenido(TipoReferenciaFalla tipo, UUID id, Personal quien) {
+        Contenido c = switch (tipo) {
+            case INFRAESTRUCTURA -> contenidoInfraestructura(id, quien);
+            case OPERACION -> contenidoOperacion(id);
+            case SUSPENSION -> contenidoSuspension(id);
+            case MANTENIMIENTO -> contenidoMantenimiento(id);
         };
-        if (!existe) {
-            throw new NotFoundException("No existe " + tipo + " con id " + id);
-        }
+        String asunto = c.asunto().length() > 200 ? c.asunto().substring(0, 200) : c.asunto();
+        String mensaje = tipo == TipoReferenciaFalla.INFRAESTRUCTURA ? c.mensaje() : c.mensaje() + pie(quien, Instant.now());
+        return new Contenido(asunto, mensaje);
     }
 
-    private record Contenido(String asunto, String mensaje) { }
+    /** Bitácora del viaje: datos del zarpe, verificación, condiciones mecánicas, novedades y suspensión. */
+    private Contenido contenidoOperacion(UUID id) {
+        return tx.execute(s -> {
+            Operacion o = operaciones.findById(id).orElseThrow(() -> new NotFoundException("Viaje no encontrado"));
+            Severidad maxima = o.getCondicionesMecanicas().stream().map(NovedadMecanica::getSeveridad)
+                    .max(Comparator.naturalOrder()).orElse(null);
+            String nombre = legible(o.getEmbarcacion().getNombre().name());
+            String asunto = "[BUSINÚ] " + (o.getMotivo() != null ? "Viaje suspendido" : "Novedad en el viaje")
+                    + (maxima != null ? " (" + legible(maxima.name()) + ")" : "") + " – " + o.codigo() + " – " + nombre
+                    + " – " + o.getEmbarcaderoOrigen().getDescripcion() + " → " + o.getEmbarcaderoDestino().getDescripcion();
+
+            StringBuilder m = new StringBuilder();
+            m.append("Se informan las novedades registradas en la bitácora del viaje.\n\n");
+            m.append("Viaje: ").append(o.codigo()).append('\n');
+            m.append("Embarcación: ").append(nombre).append(" (patente ").append(o.getEmbarcacion().getPatente()).append(")\n");
+            m.append("Recorrido: ").append(o.getEmbarcaderoOrigen().getDescripcion()).append(" → ")
+                    .append(o.getEmbarcaderoDestino().getDescripcion()).append('\n');
+            m.append("Zarpe: ").append(FECHA.format(o.getFechaHoraInicio())).append('\n');
+            if (o.getFechaHoraFin() != null) {
+                m.append(o.getMotivo() != null ? "Suspensión: " : "Llegada: ").append(FECHA.format(o.getFechaHoraFin())).append('\n');
+            }
+            m.append("Estado del viaje: ").append(o.getEstado().getDescripcion()).append('\n');
+            m.append("Estado de la nave al zarpar: ").append(legible(o.getEstadoNave().name())).append('\n');
+            m.append("Clima: ").append(legible(o.getCondicionClimatica().name()))
+                    .append(" · Nivel del río: ").append(legible(o.getNivelRio().name())).append('\n');
+            m.append("Tripulación: ").append(o.getTripulacion().stream()
+                    .map(p -> p.nombreCompleto() + " (" + legible(p.getRol().name()) + ")").sorted()
+                    .collect(Collectors.joining(", "))).append('\n');
+            m.append("Pasajeros registrados: ").append(o.totalUsuariosTransportados()).append("\n\n");
+
+            List<String> noConforme = noConformes(o.getVerificacion());
+            m.append("Verificación previa al zarpe: ");
+            if (noConforme.isEmpty()) {
+                m.append("conforme\n");
+            } else {
+                m.append("NO conforme en ").append(String.join(", ", noConforme)).append('\n')
+                        .append("Justificación: ").append(o.getJustificacionVerificacion()).append('\n');
+            }
+            m.append("\nCondiciones mecánicas:\n");
+            if (o.getCondicionesMecanicas().isEmpty()) {
+                m.append("- Sin novedades mecánicas\n");
+            }
+            o.getCondicionesMecanicas().forEach(n -> m.append("- ").append(n.getCondicion().getDescripcion())
+                    .append(" (severidad ").append(legible(n.getSeveridad().name())).append(")")
+                    .append(vacio(n.getDetalle()) ? "" : ": " + n.getDetalle()).append('\n'));
+            m.append("\nNovedades de la bitácora:\n").append(o.getNovedades()).append('\n');
+            if (o.getMotivo() != null) {
+                m.append("\nCausa de la suspensión: ").append(o.getMotivo().getCausa().getDescripcion()).append('\n');
+                if (!vacio(o.getMotivo().getDetalle())) m.append("Detalle: ").append(o.getMotivo().getDetalle()).append('\n');
+                if (!vacio(o.getMotivo().getAutoridad())) m.append("Autoridad: ").append(o.getMotivo().getAutoridad()).append('\n');
+            }
+            m.append("\nRegistrado por: ").append(o.getRegistradoPor().nombreCompleto());
+            return new Contenido(asunto, m.toString());
+        });
+    }
+
+    private Contenido contenidoSuspension(UUID id) {
+        return tx.execute(s -> {
+            SuspensionEmbarcacion x = suspensiones.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Suspensión no encontrada"));
+            String nombre = legible(x.getEmbarcacion().getNombre().name());
+            String asunto = "[BUSINÚ] Embarcación " + nombre + (x.getFechaFin() == null ? " fuera de servicio" : " – suspensión levantada")
+                    + " – " + x.getMotivo().getCausa().getDescripcion();
+            StringBuilder m = new StringBuilder();
+            m.append("Se informa la suspensión de una embarcación registrada en BUSINÚ.\n\n");
+            m.append("Embarcación: ").append(nombre).append(" (patente ").append(x.getEmbarcacion().getPatente()).append(")\n");
+            m.append("Causa: ").append(x.getMotivo().getCausa().getDescripcion()).append('\n');
+            if (!vacio(x.getMotivo().getDetalle())) m.append("Detalle: ").append(x.getMotivo().getDetalle()).append('\n');
+            if (!vacio(x.getMotivo().getAutoridad())) m.append("Autoridad: ").append(x.getMotivo().getAutoridad()).append('\n');
+            m.append("Desde: ").append(FECHA.format(x.getFechaInicio())).append('\n');
+            if (x.getFechaFin() == null) {
+                m.append("Estado: vigente (la embarcación no puede zarpar hasta que el supervisor la levante)\n");
+            } else {
+                m.append("Levantada: ").append(FECHA.format(x.getFechaFin()))
+                        .append(x.getLevantadaPor() != null ? " por " + x.getLevantadaPor().nombreCompleto() : "").append('\n');
+                if (!vacio(x.getObservacionLevantamiento())) m.append("Observación: ").append(x.getObservacionLevantamiento()).append('\n');
+            }
+            m.append("\nRegistrada por: ").append(x.getRegistradoPor().nombreCompleto());
+            return new Contenido(asunto, m.toString());
+        });
+    }
+
+    private Contenido contenidoMantenimiento(UUID id) {
+        return tx.execute(s -> {
+            Mantenimiento x = mantenimientos.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Mantenimiento no encontrado"));
+            String nombre = legible(x.getEmbarcacion().getNombre().name());
+            String asunto = "[BUSINÚ] Mantenimiento " + legible(x.getTipo().name()).toLowerCase() + " – " + nombre
+                    + " – " + x.getSistema().getDescripcion();
+            StringBuilder m = new StringBuilder();
+            m.append("Se informa un mantenimiento registrado en BUSINÚ.\n\n");
+            m.append("Embarcación: ").append(nombre).append(" (patente ").append(x.getEmbarcacion().getPatente()).append(")\n");
+            m.append("Tipo: ").append(legible(x.getTipo().name())).append('\n');
+            m.append("Sistema: ").append(x.getSistema().getDescripcion())
+                    .append(x.getMotor() != null ? " (motor " + x.getMotor().getSerial() + ")" : "").append('\n');
+            m.append("Fecha: ").append(FECHA.format(x.getFechaIntervencion())).append('\n');
+            if (!vacio(x.getEjecutadoPor())) m.append("Ejecutó: ").append(x.getEjecutadoPor()).append('\n');
+            m.append("\nActividades:\n").append(x.getDescripcionActividades()).append('\n');
+            m.append("\nNovedades encontradas:\n");
+            if (x.getNovedades().isEmpty()) m.append("- Sin novedades\n");
+            x.getNovedades().forEach(n -> m.append("- ").append(n.getCondicion().getDescripcion())
+                    .append(" (severidad ").append(legible(n.getSeveridad().name())).append(")")
+                    .append(vacio(n.getDetalle()) ? "" : ": " + n.getDetalle()).append('\n'));
+            if (!x.getRecomendaciones().isEmpty()) {
+                m.append("\nRecomendaciones:\n");
+                x.getRecomendaciones().forEach(r -> m.append("- ").append(legible(r.getTipo().name())).append(": ")
+                        .append(r.getDescripcion()).append('\n'));
+            }
+            if (x.getProximaIntervencion() != null) {
+                m.append("\nPróxima intervención: ").append(FECHA.format(x.getProximaIntervencion())).append('\n');
+            }
+            m.append("\nRegistrado por: ").append(x.getRegistradoPor().nombreCompleto());
+            return new Contenido(asunto, m.toString());
+        });
+    }
+
+    private static List<String> noConformes(VerificacionPrevia v) {
+        List<String> l = new ArrayList<>();
+        if (!v.isAceiteMotor()) l.add("aceite del motor");
+        if (!v.isCombustible()) l.add("combustible");
+        if (!v.isSistemaDireccion()) l.add("sistema de dirección");
+        if (!v.isBombaAchique()) l.add("bomba de achique");
+        if (!v.isLucesNavegacion()) l.add("luces de navegación");
+        if (!v.isChalecosSalvavidas()) l.add("chalecos salvavidas");
+        if (!v.isRadioComunicacion()) l.add("radio de comunicación");
+        return l;
+    }
 
     /** Correo autocontenido a partir del registro: el supervisor no necesita entrar al sistema para entenderlo. */
     private Contenido contenidoInfraestructura(UUID registroId, Personal quien) {
@@ -202,7 +336,7 @@ public class ComunicacionServicio {
             m.append("Evidencias adjuntas en el sistema: ").append(reg.getEvidencias().size()).append('\n');
             m.append("Registrado por: ").append(reg.getRegistradoPor().nombreCompleto());
             m.append(pie(quien, Instant.now()));
-            return new Contenido(asunto.length() > 200 ? asunto.substring(0, 200) : asunto, m.toString());
+            return new Contenido(asunto, m.toString());
         });
     }
 

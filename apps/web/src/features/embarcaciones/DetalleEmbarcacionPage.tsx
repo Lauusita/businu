@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
-  CalendarClock, Cog, Download, FileText, Gauge, History, Info, Package, PauseCircle, PlayCircle, ShieldCheck, TriangleAlert, Wrench,
+  CalendarClock, Cog, Download, FileText, Gauge, History, Info, NotebookPen, Package, PauseCircle, PlayCircle, Route, ShieldCheck, TriangleAlert, Wrench,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { Pagina } from '../../app/layouts/Pagina'
@@ -13,17 +13,17 @@ import { Tabla } from '../../components/tables/Tabla'
 import { Alerta } from '../../components/ui/Alerta'
 import { Boton } from '../../components/ui/Boton'
 import { Insignia } from '../../components/ui/Insignia'
-import { EstadoEmbarcacionInsignia, EstadoOperacionInsignia } from '../../components/ui/InsigniasEstado'
+import { EstadoEmbarcacionInsignia, EstadoOperacionInsignia, SeveridadInsignia } from '../../components/ui/InsigniasEstado'
 import { Pestanas } from '../../components/ui/Selecciones'
 import { Dato, EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { useHojaDeVida, useMotores } from '../../hooks/consultas'
 import { usePermiso } from '../../hooks/usePermiso'
 import { embarcacionesService } from '../../services/modules/embarcaciones.service'
 import { viajesService } from '../../services/modules/viajes.service'
-import type { HojaDeVidaResponse, MantenimientoResponse, MotorResponse, SuspensionResponse } from '../../types/api'
-import { EMBARCACION, TIPO_MANTENIMIENTO, nombreEmbarcadero } from '../../types/enums'
+import type { HojaDeVidaResponse, MantenimientoResponse, MotorResponse, NovedadZarpe, SuspensionResponse } from '../../types/api'
+import { EMBARCACION, ESTADO_NAVE, TIPO_MANTENIMIENTO, nombreEmbarcadero } from '../../types/enums'
 import { guardarArchivo } from '../../utils/descargas'
-import { bytes, codigoCorto, decimal, entero, fecha, fechaHora, hora, pesos } from '../../utils/formato'
+import { bytes, decimal, entero, fecha, fechaHora, hora, pesos } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
 import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoHorometro, DialogoLevantarSuspension, DialogoSuspenderEmbarcacion } from './DialogosEmbarcacion'
@@ -31,7 +31,7 @@ import { DialogoHorometro, DialogoLevantarSuspension, DialogoSuspenderEmbarcacio
 type Pestana = 'RESUMEN' | 'OPERACIONES' | 'MANTENIMIENTOS' | 'REPUESTOS' | 'MOTORES' | 'SUSPENSIONES'
 const PESTANAS: { valor: Pestana; etiqueta: string }[] = [
   { valor: 'RESUMEN', etiqueta: 'Resumen' },
-  { valor: 'OPERACIONES', etiqueta: 'Historial de operaciones' },
+  { valor: 'OPERACIONES', etiqueta: 'Bitácora de zarpes' },
   { valor: 'MANTENIMIENTOS', etiqueta: 'Mantenimientos' },
   { valor: 'REPUESTOS', etiqueta: 'Repuestos e insumos' },
   { valor: 'MOTORES', etiqueta: 'Motores y horómetro' },
@@ -91,6 +91,7 @@ export function DetalleEmbarcacionPage() {
           <p className="m-0 text-[13px] text-texto-2">Embarcación de transporte de pasajeros · patente {e.patente}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3">
             <Dato etiqueta="Capacidad">{e.capacidadPasajeros} pasajeros</Dato>
+            <Dato etiqueta="Apoya bicicletas">{e.capacidadBicicletas} puestos</Dato>
             <Dato etiqueta="Intervenciones">{entero(h.totalIntervenciones)}</Dato>
             <Dato etiqueta="Preventivos / correctivos">{entero(h.preventivos)} / {entero(h.correctivos)}</Dato>
             <Dato etiqueta="Costo de mantenimiento">{pesos(h.costoTotalMantenimiento)}</Dato>
@@ -109,14 +110,22 @@ export function DetalleEmbarcacionPage() {
       <Pestanas opciones={PESTANAS} valor={pestana} onCambio={setPestana} />
 
       {pestana === 'RESUMEN' && <Resumen h={h} vigente={vigente} />}
-      {pestana === 'OPERACIONES' && <HistorialOperaciones nombre={e.nombre} />}
+      {pestana === 'OPERACIONES' && (
+        <div className="flex flex-col gap-5">
+          <ActividadZarpes h={h} />
+          <div className="grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 items-start">
+            <NovedadesZarpes h={h} />
+            <HistorialOperaciones nombre={e.nombre} />
+          </div>
+        </div>
+      )}
       {pestana === 'MANTENIMIENTOS' && <Mantenimientos lista={h.intervenciones} />}
       {pestana === 'REPUESTOS' && <Repuestos lista={h.intervenciones} />}
       {pestana === 'MOTORES' && <Motores embarcacionId={id} onLectura={(m) => setDialogo({ motor: m })} />}
       {pestana === 'SUSPENSIONES' && (
         <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
           <Suspensiones cargando={suspensiones.isLoading} error={suspensiones.error} lista={suspensiones.data} />
-          {vigente && <Comunicaciones referenciaTipo="SUSPENSION" referenciaId={vigente.id} asuntoSugerido={`Suspensión de ${nombre} · ${vigente.causaDescripcion}`} />}
+          {vigente && <Comunicaciones referenciaTipo="SUSPENSION" referenciaId={vigente.id} />}
         </div>
       )}
 
@@ -131,7 +140,11 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
   const ahora = new Date().toISOString()
   const proximas = h.intervenciones.filter((i) => i.proximaIntervencion && i.proximaIntervencion >= ahora)
     .sort((a, b) => a.proximaIntervencion!.localeCompare(b.proximaIntervencion!))
-  const novedades = h.intervenciones.flatMap((i) => i.novedades.map((n) => ({ ...n, fecha: i.fechaIntervencion })))
+  // Novedades mecánicas de los mantenimientos y de la bitácora de zarpes, de la más reciente a la más antigua
+  const novedades = [
+    ...h.intervenciones.flatMap((i) => i.novedades.map((n) => ({ ...n, fecha: i.fechaIntervencion, origen: 'Mantenimiento' }))),
+    ...h.novedadesZarpes.flatMap((z) => z.condicionesMecanicas.map((n) => ({ ...n, fecha: z.fechaHoraInicio, origen: `Zarpe ${z.codigo}` }))),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha))
   const ultima = h.intervenciones[0]
   return (
     <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
@@ -145,6 +158,9 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
             <Dato etiqueta="Motores">{h.embarcacion.motores.length}</Dato>
             <Dato etiqueta="Última intervención">{fecha(h.ultimaIntervencion)}</Dato>
             <Dato etiqueta="Próxima intervención">{fecha(h.proximaIntervencion)}</Dato>
+            <Dato etiqueta="Zarpes registrados">{entero(h.zarpes.total)}</Dato>
+            <Dato etiqueta="Horas de navegación">{decimal(h.zarpes.horasNavegacion, 1)} h</Dato>
+            <Dato etiqueta="Zarpes con novedades">{entero(h.zarpes.conNovedades)}</Dato>
           </div>
         </Tarjeta>
         <Mantenimientos lista={h.intervenciones.slice(0, 4)} titulo="Últimos mantenimientos" />
@@ -171,15 +187,74 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
         </Tarjeta>
         <Tarjeta>
           <EncabezadoTarjeta titulo="Novedades mecánicas" icono={<ShieldCheck />} />
-          {!novedades.length ? <p className="m-0 text-[13px] text-texto-2">Sin novedades registradas en mantenimientos.</p> : (
+          {!novedades.length ? <p className="m-0 text-[13px] text-texto-2">Sin novedades mecánicas en mantenimientos ni en zarpes.</p> : (
             <ul className="m-0 p-0 list-none flex flex-col gap-2 text-[13px]">
-              {novedades.slice(0, 6).map((n, i) => <li key={i}><b>{n.condicion}</b> · {n.severidad.toLowerCase()} · {fecha(n.fecha)}</li>)}
+              {novedades.slice(0, 6).map((n, i) => <li key={i}><b>{n.condicion}</b> · {n.severidad.toLowerCase()} · {fecha(n.fecha)} <span className="text-texto-2">· {n.origen}</span></li>)}
             </ul>
           )}
         </Tarjeta>
         <Trazabilidad tipo="EMBARCACION" id={h.embarcacion.id} />
       </div>
     </div>
+  )
+}
+
+/** Totales de la bitácora: todos los zarpes de la embarcación cuentan en su hoja de vida. */
+function ActividadZarpes({ h }: { h: HojaDeVidaResponse }) {
+  const z = h.zarpes
+  return (
+    <Tarjeta>
+      <EncabezadoTarjeta titulo="Actividad de zarpes" icono={<Route />} subtitulo={z.ultimoZarpe ? `Último zarpe: ${fechaHora(z.ultimoZarpe)}` : 'Sin zarpes registrados'} />
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-4">
+        <Dato etiqueta="Zarpes">{entero(z.total)}</Dato>
+        <Dato etiqueta="Finalizados">{entero(z.finalizados)}</Dato>
+        <Dato etiqueta="Suspendidos">{entero(z.suspendidos)}</Dato>
+        <Dato etiqueta="En curso">{entero(z.enCurso)}</Dato>
+        <Dato etiqueta="Horas de navegación">{decimal(z.horasNavegacion, 1)}</Dato>
+        <Dato etiqueta="Horas de motor">{decimal(z.horasMotor, 1)}</Dato>
+        <Dato etiqueta="Pasajeros">{entero(z.pasajeros)}</Dato>
+        <Dato etiqueta="Con novedades">{entero(z.conNovedades)}</Dato>
+      </div>
+    </Tarjeta>
+  )
+}
+
+/** Zarpes con algo que contar: verificación no conforme, condiciones mecánicas, novedades o suspensión. */
+function NovedadesZarpes({ h }: { h: HojaDeVidaResponse }) {
+  const navegar = useNavigate()
+  const lista = h.novedadesZarpes
+  return (
+    <Tarjeta>
+      <EncabezadoTarjeta titulo="Zarpes con novedades" icono={<NotebookPen />} tono="advertencia"
+        subtitulo={h.zarpes.conNovedades > lista.length ? `Los ${lista.length} más recientes de ${entero(h.zarpes.conNovedades)}` : undefined} />
+      {!lista.length ? <Vacio titulo="Ningún zarpe con novedades" /> : (
+        <ol className="m-0 p-0 list-none flex flex-col gap-3">
+          {lista.map((z) => <ZarpeConNovedad key={z.operacionId} z={z} onAbrir={() => navegar(`/viajes/${z.operacionId}`)} />)}
+        </ol>
+      )}
+    </Tarjeta>
+  )
+}
+
+function ZarpeConNovedad({ z, onAbrir }: { z: NovedadZarpe; onAbrir: () => void }) {
+  return (
+    <li className="rounded-[14px] border border-borde p-3 flex flex-col gap-1.5 text-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={onAbrir} className="font-bold text-azul bg-transparent border-0 p-0 cursor-pointer underline-offset-2 hover:underline">
+          {z.codigo}
+        </button>
+        <span className="flex items-center gap-1.5"><EstadoOperacionInsignia estado={z.estado} /></span>
+      </div>
+      <div className="text-texto-2">{fechaHora(z.fechaHoraInicio)} · {nombreEmbarcadero(z.origen)} → {nombreEmbarcadero(z.destino)} · nave {ESTADO_NAVE[z.estadoNave].toLowerCase()}</div>
+      {!z.verificacionConforme && (
+        <div><b>Verificación no conforme:</b> {z.verificacionNoConforme.join(', ')}{z.justificacionVerificacion && <span className="text-texto-2"> · {z.justificacionVerificacion}</span>}</div>
+      )}
+      {z.condicionesMecanicas.map((n, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-1.5"><SeveridadInsignia severidad={n.severidad} /><b>{n.condicion}</b>{n.detalle && <span className="text-texto-2">· {n.detalle}</span>}</div>
+      ))}
+      {z.novedades && <p className="m-0 whitespace-pre-line"><b>Novedades:</b> {z.novedades}</p>}
+      {z.causaSuspension && <div className="text-error"><b>Suspendido:</b> {z.causaSuspension}{z.detalleSuspension && ` · ${z.detalleSuspension}`}</div>}
+    </li>
   )
 }
 
@@ -196,7 +271,7 @@ function HistorialOperaciones({ nombre }: { nombre: HojaDeVidaResponse['embarcac
       <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Historial de operaciones" icono={<History />} /></div>
       <Tabla
         columnas={[
-          { clave: 'id', titulo: 'Viaje', celda: (o) => <b className="text-azul">{codigoCorto('V', o.id)}</b> },
+          { clave: 'id', titulo: 'Viaje', celda: (o) => <b className="text-azul">{o.codigo}</b> },
           { clave: 'f', titulo: 'Fecha', celda: (o) => fecha(o.fechaHoraInicio) },
           { clave: 'r', titulo: 'Recorrido', celda: (o) => `${nombreEmbarcadero(o.embarcaderoOrigen)} → ${nombreEmbarcadero(o.embarcaderoDestino)}` },
           { clave: 's', titulo: 'Salida', celda: (o) => hora(o.fechaHoraInicio) },

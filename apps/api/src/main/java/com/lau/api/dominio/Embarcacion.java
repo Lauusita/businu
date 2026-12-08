@@ -33,6 +33,11 @@ public class Embarcacion extends BaseEntity {
     @Column(name = "capacidad_pasajeros", nullable = false)
     private int capacidadPasajeros;
 
+    /** Puestos del apoya bicicletas (acceso por la entrada trasera). */
+    @Setter
+    @Column(name = "capacidad_bicicletas", nullable = false)
+    private int capacidadBicicletas = 8;
+
     @Setter
     @Column(length = 100)
     private String constructor;

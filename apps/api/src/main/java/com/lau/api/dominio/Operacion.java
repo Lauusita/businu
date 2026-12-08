@@ -29,6 +29,18 @@ public class Operacion extends BaseEntity {
     public static final String SIN_OBSERVACIONES = "Sin observaciones";
     public static final String NO_APLICA = "No aplica";
 
+    private static final java.time.format.DateTimeFormatter FORMATO_CODIGO =
+            java.time.format.DateTimeFormatter.ofPattern("ddMM-HHmm").withZone(java.time.ZoneId.of("America/Bogota"));
+
+    /**
+     * Número legible del viaje: inicial de la embarcación + día y mes + hora y minuto del zarpe (hora de
+     * Colombia), p. ej. «B-0812-0630» = Betanci, 8 de diciembre, 6:30 a. m. Una embarcación no puede
+     * zarpar dos veces en el mismo minuto, así que identifica el viaje sin depender del UUID.
+     */
+    public String codigo() {
+        return embarcacion.getNombre().name().charAt(0) + "-" + FORMATO_CODIGO.format(fechaHoraInicio);
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String novedades = SIN_NOVEDADES;
 
@@ -481,7 +493,8 @@ public class Operacion extends BaseEntity {
      * suman (p. ej. si se cuentan por grupos). No pueden bajar más de los que venían a bordo, y la
      * ocupación resultante debe respetar la capacidad en todos los tramos.
      */
-    public Desembarque registrarDesembarque(Embarcaderos parada, int cantidad, Instant momento, Personal quien) {
+    public Desembarque registrarDesembarque(Embarcaderos parada, int cantidad, int conBicicleta, Instant momento,
+                                            Personal quien) {
         exigirEnCurso();
         if (!esParadaIntermedia(parada)) {
             throw new BusinessException(parada.getDescripcion() + " no es una parada intermedia de este recorrido; "
@@ -500,7 +513,18 @@ public class Operacion extends BaseEntity {
                     + " pasajeros a bordo" + (yaBajaron > 0 ? " y ya se registró el desembarque de " + yaBajaron : "")
                     + ". Pueden desembarcar como máximo " + Math.max(0, venian - yaBajaron));
         }
-        Desembarque d = new Desembarque(this, parada, cantidad, momento, quien);
+        if (conBicicleta < 0 || conBicicleta > cantidad) {
+            throw new BusinessException("Las bicicletas que bajan no pueden ser más que los pasajeros que bajan");
+        }
+        int bicisVenian = bicicletasAlLlegarA(parada);
+        int bicisBajaron = desembarques.stream().filter(x -> x.getEmbarcadero() == parada)
+                .mapToInt(Desembarque::getConBicicleta).sum();
+        if (bicisBajaron + conBicicleta > bicisVenian) {
+            throw new BusinessException("Al llegar a " + parada.getDescripcion() + " venían " + bicisVenian
+                    + " bicicleta(s) a bordo" + (bicisBajaron > 0 ? " y ya se registró la bajada de " + bicisBajaron : "")
+                    + ". Pueden bajar como máximo " + Math.max(0, bicisVenian - bicisBajaron));
+        }
+        Desembarque d = new Desembarque(this, parada, cantidad, conBicicleta, momento, quien);
         desembarques.add(d);
         exigirCapacidadEnTodosLosTramos(d);
         return d;
@@ -518,6 +542,56 @@ public class Operacion extends BaseEntity {
             desembarques.add(d);
             throw new BusinessException("No se puede eliminar: sin ese desembarque los pasajeros a bordo superarían "
                     + "la capacidad. " + e.getMessage());
+        }
+    }
+
+    /**
+     * Bicicletas a bordo al zarpar de cada embarcadero del recorrido: las que subieron hasta ahí menos
+     * las registradas en los desembarques de paradas intermedias. Sin registro de bajada, se asume que
+     * siguen a bordo (lo conservador para el apoya bicicletas).
+     *
+     * @param excluir registro de usuarios que no se cuenta, o null
+     */
+    public int[] bicicletasPorTramo(Usuario excluir) {
+        List<Embarcaderos> ruta = recorrido();
+        int[] aBordo = new int[ruta.size() - 1];
+        int acumulado = 0;
+        for (int i = 0; i < aBordo.length; i++) {
+            Embarcaderos parada = ruta.get(i);
+            if (i > 0) {
+                acumulado -= desembarques.stream().filter(d -> d.getEmbarcadero() == parada)
+                        .mapToInt(Desembarque::getConBicicleta).sum();
+            }
+            for (Usuario u : usuarios) {
+                if (u != excluir && u.getEmbarcaderoAbordaje() == parada) {
+                    acumulado += u.getConBicicleta();
+                }
+            }
+            aBordo[i] = acumulado;
+        }
+        return aBordo;
+    }
+
+    public int bicicletasAlLlegarA(Embarcaderos parada) {
+        int idx = recorrido().indexOf(parada);
+        return idx <= 0 ? 0 : bicicletasPorTramo(null)[idx - 1];
+    }
+
+    /** Apoya bicicletas: en ningún tramo pueden ir más bicicletas que los puestos de la embarcación. */
+    public void validarBicicletas(Usuario nuevo) {
+        if (nuevo.getConBicicleta() == 0) {
+            return;
+        }
+        int puestos = embarcacion.getCapacidadBicicletas();
+        List<Embarcaderos> ruta = recorrido();
+        int[] con = bicicletasPorTramo(null);
+        int[] sin = bicicletasPorTramo(nuevo);
+        for (int t = 0; t < con.length; t++) {
+            if (con[t] > puestos) {
+                throw new BusinessException("Apoya bicicletas lleno al zarpar de " + ruta.get(t).getDescripcion()
+                        + ": van " + sin[t] + " bicicleta(s) y hay " + puestos + " puestos. Pueden subir como máximo "
+                        + Math.max(0, puestos - sin[t]) + " más. Si bajaron bicicletas en esta parada, regístrelas en el desembarque");
+            }
         }
     }
 
