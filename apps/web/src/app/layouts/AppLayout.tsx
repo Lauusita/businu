@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../providers/auth-context'
 import { MenuLateral } from './MenuLateral'
 import { MenuMovilCtx } from './menu-movil'
+import { PiePagina } from '../../components/brand/Footer'
 
 /** Estructura de las plantillas 02–22: menú lateral fijo en escritorio y cajón en tableta y móvil. */
 export function AppLayout() {
@@ -24,7 +25,7 @@ export function AppLayout() {
   return (
     <MenuMovilCtx.Provider value={ctx}>
       <div className="min-h-screen lg:pl-[264px]">
-        <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 no-imprimir">
+        <aside className="hidden lg:block fixed inset-y-0 left-0 no-imprimir">
           <MenuLateral />
         </aside>
         {movilAbierto && (
@@ -35,6 +36,7 @@ export function AppLayout() {
         )}
         <Outlet />
       </div>
+        <PiePagina className='absolute inset-x-0 ' />
     </MenuMovilCtx.Provider>
   )
 }

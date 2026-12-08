@@ -30,7 +30,7 @@ import { codigoCorto, decimal, duracion, entero, fecha, fechaHora, fechaLarga, h
 import { Comunicaciones } from '../compartido/Comunicaciones'
 import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } from './AccionesViaje'
-import { DialogoDesembarque, OcupacionViaje } from './Desembarque'
+import { DialogoDesembarque } from './Desembarque'
 import { paradasIntermedias } from './desembarque-utils'
 
 const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string }[] = [
