@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
-  Anchor, ArrowDownToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
+  Anchor, ArrowDownToLine, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
   TriangleAlert, UserMinus, UserPlus, UsersRound,
 } from 'lucide-react'
 import { useParams } from 'react-router'
@@ -43,13 +43,14 @@ const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string 
   { clave: 'radioComunicacion', etiqueta: 'Radio de comunicación' },
 ]
 
-type Dialogo = 'finalizar' | 'suspender' | 'parada' | 'actualizar' | 'tripulante' | 'desembarque' | null
+type Dialogo = 'finalizar' | 'suspender' | 'parada' | 'actualizar' | 'tripulante' | 'desembarque' | 'embarque' | null
 
 /** Plantilla 05 · Detalle de viaje (GET /operaciones/{id}) y sus acciones mientras está en curso. */
 export function DetalleViajePage() {
   const { id = '' } = useParams()
   const puedeEditar = usePermiso('viajes.registrar')
   const puedeDesembarcar = usePermiso('viajes.desembarcar')
+  const puedeEmbarcar = usePermiso('viajes.embarcar')
   const [dialogo, setDialogo] = useState<Dialogo>(null)
   const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id) })
   const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id) })
@@ -61,6 +62,7 @@ export function DetalleViajePage() {
   const enCurso = op.estado === 'EN_CURSO'
   const editable = enCurso && puedeEditar
   const desembarcable = enCurso && puedeDesembarcar && paradasIntermedias(op).length > 0
+  const embarcable = enCurso && puedeEmbarcar && paradasIntermedias(op).length > 0
   const cerrar = () => setDialogo(null)
   const novedadesTexto = textoReal(op.novedades)
   const observaciones = textoReal(op.observaciones)
@@ -79,6 +81,7 @@ export function DetalleViajePage() {
         <>
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>
           {desembarcable && <Boton variante="suave" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>}
+          {embarcable && <Boton variante="suave" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Embarcar</Boton>}
           {editable && (
             <>
               <Boton variante="suave" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>
@@ -207,7 +210,7 @@ export function DetalleViajePage() {
             )}
           </Tarjeta>
 
-          <OcupacionViaje op={op} onDesembarcar={desembarcable ? () => setDialogo('desembarque') : undefined} />
+          {/* <OcupacionViaje op={op} onDesembarcar={desembarcable ? () => setDialogo('desembarque') : undefined} /> */}
           <PasajerosRegistrados cargando={pasajeros.isLoading} error={pasajeros.error} datos={pasajeros.data} />
         </div>
 
@@ -246,6 +249,7 @@ export function DetalleViajePage() {
       </div>
 
       {desembarcable && <DialogoDesembarque op={op} abierto={dialogo === 'desembarque'} onCerrar={cerrar} />}
+      {/* {embarcable && <DialogoEmbarque op={op} abierto={dialogo === 'embarque'} onCerrar={cerrar} />} */}
       {editable && (
         <>
           <DialogoFinalizar op={op} abierto={dialogo === 'finalizar'} onCerrar={cerrar} />

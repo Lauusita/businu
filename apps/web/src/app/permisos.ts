@@ -6,7 +6,7 @@ import type { Rol } from '../types/enums'
  */
 export type Permiso =
   | 'panel'
-  | 'viajes.ver' | 'viajes.registrar' | 'viajes.desembarcar'
+  | 'viajes.ver' | 'viajes.registrar' | 'viajes.desembarcar' | 'viajes.embarcar'
   | 'embarcaciones.ver' | 'embarcaciones.hojaVidaPdf' | 'embarcaciones.horometro' | 'embarcaciones.suspender'
   | 'embarcaciones.levantar'
   | 'infraestructura.ver' | 'infraestructura.comunicar' | 'infraestructura.cerrar'
@@ -21,12 +21,14 @@ export type Permiso =
 const TODOS: Rol[] = ['SUPERVISOR', 'OPERADOR_EMBARCACION', 'TAQUILLERO']
 const SUP: Rol[] = ['SUPERVISOR']
 const SUP_OP: Rol[] = ['SUPERVISOR', 'OPERADOR_EMBARCACION']
+const TAQ: Rol[] = ['TAQUILLERO']
 
 const MATRIZ: Record<Permiso, Rol[]> = {
   panel: TODOS,
   'viajes.ver': TODOS,
   'viajes.registrar': SUP_OP,
-  'viajes.desembarcar': TODOS,          // taquillero, supervisor y operador de la tripulación (lo valida la API)
+  'viajes.desembarcar': TAQ,
+  'viajes.embarcar': TAQ,
   'embarcaciones.ver': TODOS,
   'embarcaciones.hojaVidaPdf': SUP,
   'embarcaciones.horometro': SUP,

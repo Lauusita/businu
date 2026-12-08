@@ -182,7 +182,7 @@ export function NuevaBitacoraPage() {
               <Campo etiqueta="Embarcación" obligatorio error={err('embarcacion')}>
                 {(p) => (
                   <Selector {...p} vacio="Seleccione…" value={embarcacionId}
-                    opciones={(embarcaciones.data ?? []).map((e) => ({ valor: e.id, etiqueta: `${EMBARCACION[e.nombre]} · ${ESTADO_EMBARCACION[e.estado]}` }))}
+                    opciones={(embarcaciones.data ?? []).map((e) => ({ valor: e.id, etiqueta: `${EMBARCACION[e.nombre]}` }))}
                     onChange={(e) => { setEmbarcacionId(e.target.value); setHorometros({}) }} />
                 )}
               </Campo>
