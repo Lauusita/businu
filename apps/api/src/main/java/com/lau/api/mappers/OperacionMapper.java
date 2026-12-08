@@ -71,9 +71,10 @@ public class OperacionMapper {
                         .map(a -> new OperacionResponse.CargueDTO(a.getId(), a.getFechaHora(), a.getGalones(), a.isTanqueLleno()))
                         .toList(),
                 o.getEmbarcacion().getCapacidadPasajeros(),
+                o.getEmbarcacion().getCapacidadBicicletas(),
                 o.getDesembarques().stream()
                         .map(d -> new OperacionResponse.DesembarqueDTO(d.getId(), d.getEmbarcadero(),
-                                d.getEmbarcadero().getDescripcion(), d.getCantidad(), d.getFechaHora(),
+                                d.getEmbarcadero().getDescripcion(), d.getCantidad(), d.getConBicicleta(), d.getFechaHora(),
                                 d.getRegistradoPor().nombreCompleto()))
                         .toList(),
                 ocupacion(o));
@@ -82,6 +83,7 @@ public class OperacionMapper {
     private static List<OperacionResponse.OcupacionTramoDTO> ocupacion(Operacion o) {
         List<Embarcaderos> ruta = o.recorrido();
         int[] aBordo = o.ocupacionPorTramo(null);
+        int[] bicis = o.bicicletasPorTramo(null);
         List<OperacionResponse.OcupacionTramoDTO> filas = new ArrayList<>();
         for (int i = 0; i < ruta.size(); i++) {
             Embarcaderos e = ruta.get(i);
@@ -90,8 +92,15 @@ public class OperacionMapper {
             int llegan = i == 0 ? 0 : aBordo[i - 1];
             boolean intermedia = o.esParadaIntermedia(e);
             int bajan = i == 0 ? 0 : (intermedia ? o.bajanEn(e, null) : llegan);
+            int bicisSuben = o.getUsuarios().stream().filter(u -> u.getEmbarcaderoAbordaje() == e)
+                    .mapToInt(Usuario::getConBicicleta).sum();
+            int bicisLlegan = i == 0 ? 0 : bicis[i - 1];
+            int bicisBajan = i == 0 ? 0 : (intermedia
+                    ? o.getDesembarques().stream().filter(d -> d.getEmbarcadero() == e).mapToInt(d -> d.getConBicicleta()).sum()
+                    : bicisLlegan);
             filas.add(new OperacionResponse.OcupacionTramoDTO(e, e.getDescripcion(), intermedia, suben, bajan,
-                    intermedia && o.tieneDesembarquesEn(e), llegan, i < aBordo.length ? aBordo[i] : 0));
+                    intermedia && o.tieneDesembarquesEn(e), llegan, i < aBordo.length ? aBordo[i] : 0,
+                    bicisSuben, bicisBajan, i < bicis.length ? bicis[i] : 0));
         }
         return filas;
     }

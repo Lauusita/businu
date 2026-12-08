@@ -55,6 +55,7 @@ public class UsuarioServicio {
         // La embarcación sale de la operación: no se pide en el request
         Usuario usuario = usuarioMapper.requestToUsuario(request, operacion, registrador);
         operacion.validarCapacidad(usuario);        // R16: ocupación acumulada por tramo
+        operacion.validarBicicletas(usuario);       // puestos del apoya bicicletas por tramo
         usuarioRepositorio.save(usuario);
 
         return usuarioMapper.toResponse(usuario);   // dentro de la transacción: LAZY disponible

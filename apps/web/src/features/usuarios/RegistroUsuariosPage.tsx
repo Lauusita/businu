@@ -98,11 +98,14 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
   const totalDestinos = suma(destinos)
   const listoBase = !!abordaje && !!operacionId
   const totalDiscapacidad = suma(porDiscapacidad)
-  const accesoValido = conBicicleta <= total && totalDiscapacidad <= total
-  const cuadra = total > 0 && totalGrupos === total && totalDestinos === total && accesoValido
   // Ocupación al zarpar de este embarcadero (ya descuenta los que bajaron aquí)
   const tramoAbordaje = op.data?.ocupacion?.find((t) => t.embarcadero === abordaje)
   const cupo = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadPasajeros - tramoAbordaje.aBordoAlZarpar) : undefined
+  // Puestos libres del apoya bicicletas al zarpar de este embarcadero
+  const cupoBicis = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadBicicletas - tramoAbordaje.bicicletasAlZarpar) : undefined
+  const bicisExcedidas = cupoBicis !== undefined && conBicicleta > cupoBicis
+  const accesoValido = conBicicleta <= total && totalDiscapacidad <= total && !bicisExcedidas
+  const cuadra = total > 0 && totalGrupos === total && totalDestinos === total && accesoValido
   const intermedia = !!tramoAbordaje?.paradaIntermedia
 
   const limpiar = () => {
@@ -215,10 +218,25 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
           </Bloque>
 
           <Bloque titulo="Entrada trasera" detalle={total > 0 ? 'Solo si aplica · no tiene que sumar el total' : undefined} correcto={false}
-            error={conBicicleta > total ? 'Hay más bicicletas que usuarios' : totalDiscapacidad > total ? 'Hay más personas con discapacidad que usuarios' : undefined}>
+            error={conBicicleta > total ? 'Hay más bicicletas que usuarios'
+              : bicisExcedidas ? `Apoya bicicletas: solo quedan ${entero(cupoBicis)} puesto(s)`
+              : totalDiscapacidad > total ? 'Hay más personas con discapacidad que usuarios' : undefined}>
             <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-2 text-[13px] text-texto-2"><Bike className="size-4 text-azul flex-none" aria-hidden />Usuarios que suben con bicicleta (usan el apoya bicicletas)</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[13px] text-texto-2"><Bike className="size-4 text-azul flex-none" aria-hidden />Usuarios que suben con bicicleta (usan el apoya bicicletas)</span>
+                {cupoBicis !== undefined && op.data && (
+                  <Insignia tono={bicisExcedidas ? 'err' : cupoBicis === 0 ? 'warn' : 'ok'}>
+                    Puestos libres: {entero(cupoBicis)} de {entero(op.data.capacidadBicicletas)}
+                  </Insignia>
+                )}
+              </div>
               <Contador etiqueta="Con bicicleta" valor={conBicicleta} onCambio={setConBicicleta} grande />
+              {bicisExcedidas && (
+                <p className="m-0 text-[12.5px] text-error">
+                  El apoya bicicletas tiene {entero(op.data?.capacidadBicicletas ?? 0)} puestos y quedan {entero(cupoBicis)}.
+                  {intermedia ? ' Si bajaron pasajeros con bicicleta en esta parada, regístrelos arriba en el desembarque.' : ''}
+                </p>
+              )}
               <div className="flex items-center gap-2 text-[13px] text-texto-2 pt-1"><Accessibility className="size-4 text-azul flex-none" aria-hidden />Usuarios con discapacidad (cuente a cada persona una sola vez)</div>
               <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
                 {DISCAPACIDADES.map((t) => (
@@ -263,7 +281,10 @@ export function RegistroUsuarios({ viajeFijo }: { viajeFijo?: OperacionResponse 
                 <span className="font-titulo text-[28px] text-noche">{entero(op.data.totalUsuariosTransportados)}</span>
               </div>
               {tramoAbordaje && tramoAbordaje.embarcadero !== op.data.ocupacion?.at(-1)?.embarcadero && (
-                <BarraOcupacion aBordo={tramoAbordaje.aBordoAlZarpar} capacidad={op.data.capacidadPasajeros} etiqueta={`A bordo al zarpar de ${tramoAbordaje.descripcion}`} />
+                <>
+                  <BarraOcupacion aBordo={tramoAbordaje.aBordoAlZarpar} capacidad={op.data.capacidadPasajeros} etiqueta={`A bordo al zarpar de ${tramoAbordaje.descripcion}`} />
+                  <BarraOcupacion aBordo={tramoAbordaje.bicicletasAlZarpar} capacidad={op.data.capacidadBicicletas} etiqueta="Bicicletas en el apoya bicicletas" />
+                </>
               )}
             </>
           )}

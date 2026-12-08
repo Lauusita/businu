@@ -99,6 +99,8 @@ export interface EmbarcacionResponse {
   nombre: Embarcaciones
   patente: string
   capacidadPasajeros: number
+  /** Puestos del apoya bicicletas (entrada trasera). */
+  capacidadBicicletas: number
   estado: EstadoEmbarcacion
   motores: MotorDTO[]
 }
@@ -264,6 +266,8 @@ export interface OperacionResponse {
   horasNavegacion?: number
   cargues?: { abastecimientoId: UUID; fechaHora: Instant; galones: number; tanqueLleno: boolean }[]
   capacidadPasajeros: number
+  /** Puestos del apoya bicicletas. */
+  capacidadBicicletas: number
   /** Pasajeros que bajaron en paradas intermedias. */
   desembarques?: DesembarqueResponse[]
   /** Por cada embarcadero del recorrido (origen → destino): suben, bajan y a bordo. */
@@ -274,6 +278,8 @@ export interface DesembarqueResponse {
   embarcadero: Embarcaderos
   embarcaderoDescripcion: string
   cantidad: number
+  /** De los que bajaron, cuántos con bicicleta (liberan puestos del apoya bicicletas). */
+  conBicicleta: number
   fechaHora: Instant
   registradoPor?: string
 }
@@ -287,10 +293,15 @@ export interface OcupacionTramo {
   bajanRegistrados: boolean
   aBordoAlLlegar: number
   aBordoAlZarpar: number
+  bicicletasSuben: number
+  /** Solo las registradas en desembarques (en el destino final, todas las que llegan). */
+  bicicletasBajan: number
+  bicicletasAlZarpar: number
 }
 export interface DesembarqueRequest {
   embarcadero: Embarcaderos
   cantidad: number
+  conBicicleta?: number
   fechaHora?: Instant | null
 }
 export interface FiltroOperaciones {

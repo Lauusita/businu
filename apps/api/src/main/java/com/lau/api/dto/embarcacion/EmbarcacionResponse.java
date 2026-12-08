@@ -10,6 +10,7 @@ public record EmbarcacionResponse(
         Embarcaciones nombre,
         String patente,
         int capacidadPasajeros,
+        int capacidadBicicletas,             // puestos del apoya bicicletas
         EstadoEmbarcacion estado,
         List<MotorDTO> motores) {
 

@@ -91,6 +91,7 @@ export function DetalleEmbarcacionPage() {
           <p className="m-0 text-[13px] text-texto-2">Embarcación de transporte de pasajeros · patente {e.patente}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3">
             <Dato etiqueta="Capacidad">{e.capacidadPasajeros} pasajeros</Dato>
+            <Dato etiqueta="Apoya bicicletas">{e.capacidadBicicletas} puestos</Dato>
             <Dato etiqueta="Intervenciones">{entero(h.totalIntervenciones)}</Dato>
             <Dato etiqueta="Preventivos / correctivos">{entero(h.preventivos)} / {entero(h.correctivos)}</Dato>
             <Dato etiqueta="Costo de mantenimiento">{pesos(h.costoTotalMantenimiento)}</Dato>

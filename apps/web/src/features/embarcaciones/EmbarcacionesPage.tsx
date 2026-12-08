@@ -60,6 +60,7 @@ function TarjetaEmbarcacion({ e }: { e: EmbarcacionResponse }) {
       </div>
       <div className="grid grid-cols-2 gap-x-5 gap-y-3 rounded-[14px] bg-fondo p-4">
         <Dato etiqueta="Capacidad">{e.capacidadPasajeros} pasajeros</Dato>
+        <Dato etiqueta="Apoya bicicletas">{e.capacidadBicicletas} puestos</Dato>
         <Dato etiqueta="Estado operativo"><span className={e.estado === 'OPERATIVA' ? 'text-exito' : 'text-advertencia'}>{ESTADO_EMBARCACION[e.estado]}</span></Dato>
         <Dato etiqueta="Motores">{e.motores.length ? e.motores.map((m) => `${m.marca} ${m.potenciaHp} HP`).join(' · ') : 'Sin registrar'}</Dato>
         <Dato etiqueta="Intervenciones">{hv.data ? entero(hv.data.totalIntervenciones) : '…'}</Dato>
