@@ -167,9 +167,9 @@ export interface HojaDeVidaResponse {
   costoTotalMantenimiento: number
   intervenciones: MantenimientoResponse[]
   /** Actividad de la bitácora de zarpes de la embarcación. */
-  zarpes: ResumenZarpes
+  zarpes?: ResumenZarpes
   /** Zarpes con novedades (los 50 más recientes; el total está en zarpes.conNovedades). */
-  novedadesZarpes: NovedadZarpe[]
+  novedadesZarpes?: NovedadZarpe[]
 }
 export interface ResumenZarpes {
   total: number

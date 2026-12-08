@@ -143,7 +143,7 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
   // Novedades mecánicas de los mantenimientos y de la bitácora de zarpes, de la más reciente a la más antigua
   const novedades = [
     ...h.intervenciones.flatMap((i) => i.novedades.map((n) => ({ ...n, fecha: i.fechaIntervencion, origen: 'Mantenimiento' }))),
-    ...h.novedadesZarpes.flatMap((z) => z.condicionesMecanicas.map((n) => ({ ...n, fecha: z.fechaHoraInicio, origen: `Zarpe ${z.codigo}` }))),
+    ...(h.novedadesZarpes ?? []).flatMap((z) => z.condicionesMecanicas.map((n) => ({ ...n, fecha: z.fechaHoraInicio, origen: `Zarpe ${z.codigo}` }))),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha))
   const ultima = h.intervenciones[0]
   return (
@@ -158,9 +158,9 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
             <Dato etiqueta="Motores">{h.embarcacion.motores.length}</Dato>
             <Dato etiqueta="Última intervención">{fecha(h.ultimaIntervencion)}</Dato>
             <Dato etiqueta="Próxima intervención">{fecha(h.proximaIntervencion)}</Dato>
-            <Dato etiqueta="Zarpes registrados">{entero(h.zarpes.total)}</Dato>
-            <Dato etiqueta="Horas de navegación">{decimal(h.zarpes.horasNavegacion, 1)} h</Dato>
-            <Dato etiqueta="Zarpes con novedades">{entero(h.zarpes.conNovedades)}</Dato>
+            <Dato etiqueta="Zarpes registrados">{entero(h.zarpes?.total)}</Dato>
+            <Dato etiqueta="Horas de navegación">{decimal(h.zarpes?.horasNavegacion, 1)} h</Dato>
+            <Dato etiqueta="Zarpes con novedades">{entero(h.zarpes?.conNovedades)}</Dato>
           </div>
         </Tarjeta>
         <Mantenimientos lista={h.intervenciones.slice(0, 4)} titulo="Últimos mantenimientos" />
@@ -201,7 +201,8 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
 
 /** Totales de la bitácora: todos los zarpes de la embarcación cuentan en su hoja de vida. */
 function ActividadZarpes({ h }: { h: HojaDeVidaResponse }) {
-  const z = h.zarpes
+  // Una API anterior a la bitácora de zarpes no trae este bloque: se muestra en cero en vez de fallar
+  const z = h.zarpes ?? { total: 0, finalizados: 0, suspendidos: 0, enCurso: 0, horasNavegacion: 0, horasMotor: 0, pasajeros: 0, conNovedades: 0 }
   return (
     <Tarjeta>
       <EncabezadoTarjeta titulo="Actividad de zarpes" icono={<Route />} subtitulo={z.ultimoZarpe ? `Último zarpe: ${fechaHora(z.ultimoZarpe)}` : 'Sin zarpes registrados'} />
@@ -222,11 +223,12 @@ function ActividadZarpes({ h }: { h: HojaDeVidaResponse }) {
 /** Zarpes con algo que contar: verificación no conforme, condiciones mecánicas, novedades o suspensión. */
 function NovedadesZarpes({ h }: { h: HojaDeVidaResponse }) {
   const navegar = useNavigate()
-  const lista = h.novedadesZarpes
+  const lista = h.novedadesZarpes ?? []
+  const conNovedades = h.zarpes?.conNovedades ?? 0
   return (
     <Tarjeta>
       <EncabezadoTarjeta titulo="Zarpes con novedades" icono={<NotebookPen />} tono="advertencia"
-        subtitulo={h.zarpes.conNovedades > lista.length ? `Los ${lista.length} más recientes de ${entero(h.zarpes.conNovedades)}` : undefined} />
+        subtitulo={conNovedades > lista.length ? `Los ${lista.length} más recientes de ${entero(conNovedades)}` : undefined} />
       {!lista.length ? <Vacio titulo="Ningún zarpe con novedades" /> : (
         <ol className="m-0 p-0 list-none flex flex-col gap-3">
           {lista.map((z) => <ZarpeConNovedad key={z.operacionId} z={z} onAbrir={() => navegar(`/viajes/${z.operacionId}`)} />)}
