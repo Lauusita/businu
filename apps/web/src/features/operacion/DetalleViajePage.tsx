@@ -130,7 +130,7 @@ export function DetalleViajePage() {
           </ol>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Mini icono={<UsersRound className="size-4" />} etiqueta="Total de Pasajeros" valor={entero(op.totalUsuariosTransportados)} />
+          <Mini icono={<UsersRound className="size-4" />} etiqueta="Total de Pasajeros Transportados" valor={entero(op.totalUsuariosTransportados)} />
           <Mini icono={<Gauge className="size-4" />} etiqueta="Duración" valor={op.fechaHoraFin ? duracion(op.fechaHoraInicio, op.fechaHoraFin) : 'En curso'} />
           <Mini icono={<TriangleAlert className="size-4" />} etiqueta="Novedades" valor={entero(novedadesCount)} />
           <Mini icono={<Gauge className="size-4" />} etiqueta="Horas de motor" valor={op.horasMotor !== undefined ? `${decimal(op.horasMotor)} h` : '—'} />
