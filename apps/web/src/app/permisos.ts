@@ -21,14 +21,14 @@ export type Permiso =
 const TODOS: Rol[] = ['SUPERVISOR', 'OPERADOR_EMBARCACION', 'TAQUILLERO']
 const SUP: Rol[] = ['SUPERVISOR']
 const SUP_OP: Rol[] = ['SUPERVISOR', 'OPERADOR_EMBARCACION']
-const TAQ: Rol[] = ['TAQUILLERO']
+const SUP_TAQ: Rol[] = ['SUPERVISOR', 'TAQUILLERO']
 
 const MATRIZ: Record<Permiso, Rol[]> = {
   panel: TODOS,
   'viajes.ver': TODOS,
   'viajes.registrar': SUP_OP,
-  'viajes.desembarcar': TAQ,
-  'viajes.embarcar': TAQ,
+  'viajes.desembarcar': SUP_TAQ,
+  'viajes.embarcar': SUP_TAQ,
   'embarcaciones.ver': TODOS,
   'embarcaciones.hojaVidaPdf': SUP,
   'embarcaciones.horometro': SUP,
@@ -38,7 +38,7 @@ const MATRIZ: Record<Permiso, Rol[]> = {
   'infraestructura.comunicar': TODOS,   // cualquiera que registre la novedad la puede comunicar
   'infraestructura.cerrar': SUP,
   'usuarios.ver': ['SUPERVISOR', 'TAQUILLERO'], // supervisor: caracterización · taquillero: registro
-  'usuarios.registrar': TAQ,           // solo el taquillero registra pasajeros y desembarques (el operador no)
+  'usuarios.registrar': SUP_TAQ,           // solo el taquillero registra pasajeros y desembarques (el operador no)
   'usuarios.caracterizacion': SUP,
   personal: SUP,
   combustible: SUP_OP,

@@ -149,7 +149,7 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
           <EncabezadoTarjeta
             titulo={viajeFijo ? 'Embarcadero de abordaje' : 'Embarcadero y viaje'}
             subtitulo={viajeFijo ? 'Seleccione dónde abordan los usuarios de este viaje' : 'Seleccione dónde está registrando y el viaje que está abordando'}
-            acciones={op.data && <Insignia tono="info">Viaje {op.data.codigo} · abordando</Insignia>}
+            // acciones={op.data && <Insignia tono="info">Viaje {op.data.codigo} · abordando</Insignia>}
           />
           <div className={`grid gap-4 ${viajeFijo ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             <Campo etiqueta="Embarcadero de abordaje" obligatorio>

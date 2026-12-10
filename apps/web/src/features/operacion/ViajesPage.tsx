@@ -86,7 +86,7 @@ export function ViajesPage() {
         <>
           <BotonExportar conjunto="VIAJES" />
           {puedeRegistrar && <Boton variante="secundario" a="/novedades/nueva">Registrar novedad</Boton>}
-          {puedeRegistrar && <Boton a="/viajes/nuevo" icono={<Plus className="size-4" />}>Nuevo viaje</Boton>}
+          {puedeRegistrar && <Boton a="/viajes/nuevo" variante='importante' icono={<Plus className="size-4" />}>Nuevo viaje</Boton>}
         </>
       }
     >

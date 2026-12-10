@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
-  Anchor, ArrowDownToLine, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
+  Anchor, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
   TriangleAlert, UserMinus, UserPlus, UsersRound,
 } from 'lucide-react'
 import { useParams } from 'react-router'
@@ -82,14 +82,14 @@ export function DetalleViajePage() {
       acciones={
         <>
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>
-          {desembarcable && <Boton variante="suave" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>}
-          {embarcable && <Boton variante="suave" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Embarcar</Boton>}
+          {/* {desembarcable && <Boton variante="institucional" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>} */}
+          {embarcable && <Boton variante="institucional" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Pasajeros</Boton>}
           {editable && (
             <>
               <Boton variante="suave" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>
               <Boton variante="secundario" icono={<Anchor className="size-4" />} onClick={() => setDialogo('parada')}>Registrar parada</Boton>
               <Boton variante="peligro" icono={<StopCircle className="size-4" />} onClick={() => setDialogo('suspender')}>Suspender</Boton>
-              <Boton variante="institucional" icono={<Flag className="size-4" />} onClick={() => setDialogo('finalizar')}>Finalizar viaje</Boton>
+              <Boton variante="embarque" icono={<Flag className="size-4" />} onClick={() => setDialogo('finalizar')}>Finalizar viaje</Boton>
             </>
           )}
         </>
@@ -126,7 +126,7 @@ export function DetalleViajePage() {
           </ol>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Mini icono={<UsersRound className="size-4" />} etiqueta="Pasajeros" valor={entero(op.totalUsuariosTransportados)} />
+          <Mini icono={<UsersRound className="size-4" />} etiqueta="Total de Pasajeros" valor={entero(op.totalUsuariosTransportados)} />
           <Mini icono={<Gauge className="size-4" />} etiqueta="Duración" valor={op.fechaHoraFin ? duracion(op.fechaHoraInicio, op.fechaHoraFin) : 'En curso'} />
           <Mini icono={<TriangleAlert className="size-4" />} etiqueta="Novedades" valor={entero(novedadesCount)} />
           <Mini icono={<Gauge className="size-4" />} etiqueta="Horas de motor" valor={op.horasMotor !== undefined ? `${decimal(op.horasMotor)} h` : '—'} />
