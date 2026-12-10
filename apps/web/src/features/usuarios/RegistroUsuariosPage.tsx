@@ -19,7 +19,9 @@ import {
   type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
 import { ahoraLocal, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
+import { Chips } from '../../components/ui/Selecciones'
 import { BarraOcupacion, PasoDesembarque } from '../operacion/Desembarque'
+import { paradaRegistrada, puntoActual, refrescoSiEnCurso } from '../operacion/desembarque-utils'
 
 const GRUPOS = Object.keys(GRUPO_ETARIO) as GrupoEtario[]
 const DISCAPACIDADES = Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[]
@@ -69,12 +71,16 @@ export function RegistroUsuariosPage() {
 export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: OperacionResponse; onRegistrado?: () => void }) {
   const queryClient = useQueryClient()
   const { avisar } = useAvisos()
-  const [abordaje, setAbordaje] = useState<Embarcaderos | ''>('')
-  const [operacionId, setOperacionId] = useState(viajeFijo?.id ?? '')
+  const [abordajeElegido, setAbordaje] = useState<Embarcaderos | ''>('')
+  const [operacionElegida, setOperacionId] = useState(viajeFijo?.id ?? '')
   const [fechaHora, setFechaHora] = useState('')
-  // Con un viaje fijo no hace falta consultar los viajes en curso
-  const abiertas = useAbiertas(abordaje || undefined)
-  const op = useQuery({ queryKey: ['operacion', operacionId], queryFn: () => viajesService.obtener(operacionId), enabled: !!operacionId })
+  // En la bitácora, el embarcadero por defecto es donde está la embarcación ahora (origen o última parada)
+  const abordaje = abordajeElegido || (viajeFijo ? puntoActual(viajeFijo) ?? '' : '')
+  const abiertas = useAbiertas(viajeFijo ? undefined : abordaje || undefined)
+  // Si por ese embarcadero pasa un solo viaje en curso, se toma sin preguntar
+  const operacionId = operacionElegida || (!viajeFijo && abordaje && abiertas.data?.length === 1 ? abiertas.data[0].id : '')
+  const op = useQuery({ queryKey: ['operacion', operacionId], queryFn: () => viajesService.obtener(operacionId), enabled: !!operacionId,
+    refetchInterval: (c) => refrescoSiEnCurso(c.state.data) })
 
   // Tres conteos independientes
   const [porSexo, setPorSexo] = useState<Conteo<Sexo>>({})
@@ -90,12 +96,18 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
   const recorrido = op.data ? tramo(op.data) : []
   const posibles = abordaje && recorrido.includes(abordaje) ? recorrido.slice(recorrido.indexOf(abordaje) + 1) : []
   const destinoUnico = posibles.length === 1 ? posibles[0] : undefined
+  // Con varios destinos solo se cuentan los que bajan antes; el resto va al destino final
+  const destinoFinal = posibles.at(-1)
+  const intermedios = posibles.slice(0, -1)
 
   // El total lo da el conteo por sexo; los otros dos deben coincidir con él
   const total = suma(porSexo)
   const totalGrupos = suma(porGrupo)
-  const destinos: Conteo<Embarcaderos> = destinoUnico ? { [destinoUnico]: total } : porDestino
-  const totalDestinos = suma(destinos)
+  const bajanAntes = suma(Object.fromEntries(intermedios.map((d) => [d, porDestino[d] ?? 0])))
+  const alFinal = Math.max(0, total - bajanAntes)
+  const destinos: Conteo<Embarcaderos> = destinoUnico ? { [destinoUnico]: total }
+    : destinoFinal ? { ...Object.fromEntries(intermedios.map((d) => [d, porDestino[d] ?? 0])), [destinoFinal]: alFinal } : {}
+  const totalDestinos = bajanAntes > total ? bajanAntes : suma(destinos)
   const listoBase = !!abordaje && !!operacionId
   const totalDiscapacidad = suma(porDiscapacidad)
   // Ocupación al zarpar de este embarcadero (ya descuenta los que bajaron aquí)
@@ -149,20 +161,29 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
           <EncabezadoTarjeta
             titulo={viajeFijo ? 'Embarcadero de abordaje' : 'Embarcadero y viaje'}
             subtitulo={viajeFijo ? 'Seleccione dónde abordan los usuarios de este viaje' : 'Seleccione dónde está registrando y el viaje que está abordando'}
-            acciones={op.data && <Insignia tono="info">Viaje {op.data.codigo} · abordando</Insignia>}
+            // acciones={op.data && <Insignia tono="info">Viaje {op.data.codigo} · abordando</Insignia>}
           />
           <div className={`grid gap-4 ${viajeFijo ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-            <Campo etiqueta="Embarcadero de abordaje" obligatorio>
-              {(p) => (
-                <Selector {...p} vacio="Seleccione…" value={abordaje}
-                  opciones={abordajes.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
-                  onChange={(e) => {
-                    setAbordaje(e.target.value as Embarcaderos)
-                    if (!viajeFijo) setOperacionId('')
-                    setPorDestino({})
-                  }} />
-              )}
-            </Campo>
+            {viajeFijo ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="etiqueta">¿Dónde suben?</span>
+                <Chips etiqueta="Embarcadero de abordaje" valor={abordaje || null}
+                  opciones={abordajes.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] + (e === abordajes[0] || paradaRegistrada(viajeFijo, e) ? '' : ' · llegada pendiente') }))}
+                  onCambio={(e) => { setAbordaje(e); setPorDestino({}) }} />
+              </div>
+            ) : (
+              <Campo etiqueta="Embarcadero de abordaje" obligatorio>
+                {(p) => (
+                  <Selector {...p} vacio="Seleccione…" value={abordaje}
+                    opciones={abordajes.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
+                    onChange={(e) => {
+                      setAbordaje(e.target.value as Embarcaderos)
+                      setOperacionId('')
+                      setPorDestino({})
+                    }} />
+                )}
+              </Campo>
+            )}
             {!viajeFijo && (
               <Campo etiqueta="Viaje en curso" obligatorio ayuda={abordaje && !abiertas.isLoading && !abiertas.data?.length ? 'No hay viajes en curso que pasen por este embarcadero' : undefined}>
                 {(p) => (
@@ -202,17 +223,24 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
             </div>
           </Bloque>
 
-          <Bloque titulo="Destino" detalle={destinoUnico ? undefined : `${entero(totalDestinos)} de ${entero(total)}`} correcto={total > 0 && totalDestinos === total}
-            error={total > 0 && totalDestinos > total ? 'Hay más destinos que usuarios' : undefined}>
+          <Bloque titulo="Destino" detalle={destinoUnico || !total ? undefined : `${entero(totalDestinos)} de ${entero(total)}`} correcto={total > 0 && totalDestinos === total}
+            error={total > 0 && totalDestinos > total ? 'Bajan antes más usuarios de los que suben' : undefined}>
             {!listoBase ? (
               <p className="m-0 text-[13px] text-texto-2">Seleccione el embarcadero y el viaje para ver los destinos posibles.</p>
             ) : destinoUnico ? (
               <p className="m-0 text-[13.5px]">Todos los usuarios van a <b>{EMBARCADERO[destinoUnico]}</b>.</p>
-            ) : (
-              <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
-                {posibles.map((d) => (
-                  <Contador key={d} etiqueta={EMBARCADERO[d]} valor={porDestino[d] ?? 0} onCambio={(v) => setPorDestino((x) => ({ ...x, [d]: v }))} />
-                ))}
+            ) : destinoFinal && (
+              <div className="flex flex-col gap-2.5">
+                <p className="m-0 text-[12.5px] text-texto-2">Cuente solo los que bajan antes; los demás van a {EMBARCADERO[destinoFinal]}.</p>
+                <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                  {intermedios.map((d) => (
+                    <Contador key={d} etiqueta={`Bajan en ${EMBARCADERO[d]}`} valor={porDestino[d] ?? 0} onCambio={(v) => setPorDestino((x) => ({ ...x, [d]: v }))} />
+                  ))}
+                </div>
+                <div className="flex items-center justify-between rounded-[12px] bg-fondo px-3.5 py-2.5 text-[13.5px]">
+                  <span>Van a <b>{EMBARCADERO[destinoFinal]}</b></span>
+                  <b className="font-titulo text-[20px] text-noche">{entero(alFinal)}</b>
+                </div>
               </div>
             )}
           </Bloque>

@@ -7,7 +7,7 @@ import { cn } from './cn'
  * Botones de la plantilla 00 (radio 15 px, Huninn 14 px).
  * «institucional» (azul noche + dorado) se reserva para la acción final de un flujo.
  */
-export type VarianteBoton = 'institucional' | 'primario' | 'secundario' | 'suave' | 'peligro' | 'fantasma'
+export type VarianteBoton = 'institucional' | 'primario' | 'secundario' | 'suave' | 'peligro' | 'fantasma' | 'importante' | 'embarque'
 
 const VARIANTES: Record<VarianteBoton, string> = {
   institucional: 'bg-noche text-dorado border-transparent hover:bg-[#0a1d85]',
@@ -16,6 +16,8 @@ const VARIANTES: Record<VarianteBoton, string> = {
   suave: 'bg-azul-suave text-azul border-transparent hover:bg-[#dbe9fb]',
   peligro: 'bg-error-suave text-error border-transparent hover:bg-[#f8d6d6]',
   fantasma: 'bg-transparent text-texto-2 border-transparent hover:bg-fondo',
+  importante: 'bg-verde text-noche border-transparent hover:bg-[#a2f086]',
+  embarque: 'bg-verde-claro text-[#095430] border-transparent hover:bg-[#a2f086]',
 }
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
