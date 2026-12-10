@@ -11,12 +11,13 @@ import { useMotores } from '../../hooks/consultas'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse } from '../../types/api'
 import {
-  CAUSA_SUSPENSION, CONDICION_CLIMATICA, EMBARCADERO, NIVEL_RIO, condicionDesdeDescripcion, embarcaderoDesdeDescripcion,
+  CAUSA_SUSPENSION, CONDICION_CLIMATICA, EMBARCADERO, NIVEL_RIO, condicionDesdeDescripcion,
   opciones, type CausaSuspension, type CondicionClimatica, type Embarcaderos, type NivelRio,
 } from '../../types/enums'
 import { ahoraLocal, decimal, instanteSiCambio, localAInstant, textoReal } from '../../utils/formato'
 import { NovedadesMecanicas } from './NovedadesMecanicas'
 import { aDTO, validarNovedades, type NovedadEditable } from './novedades'
+import { paradaRegistrada, paradasIntermedias } from './desembarque-utils'
 
 type Props = { op: OperacionResponse; abierto: boolean; onCerrar: () => void }
 
@@ -132,9 +133,10 @@ export function DialogoSuspender({ op, abierto, onCerrar }: Props) {
 }
 
 export function DialogoParada({ op, abierto, onCerrar }: Props) {
-  const registradas = new Set(op.paradas.map((p) => embarcaderoDesdeDescripcion(p.embarcadero)))
-  const disponibles = (Object.keys(EMBARCADERO) as Embarcaderos[]).filter((e) => !registradas.has(e))
-  const [embarcadero, setEmbarcadero] = useState<Embarcaderos | ''>('')
+  // Solo las paradas intermedias del recorrido que aún no tienen llegada (origen y destino no son paradas)
+  const disponibles = paradasIntermedias(op).map((t) => t.embarcadero).filter((e) => !paradaRegistrada(op, e))
+  const [elegido, setEmbarcadero] = useState<Embarcaderos | ''>('')
+  const embarcadero = elegido || (disponibles.length === 1 ? disponibles[0] : '')
   const [llegada, setLlegada] = useState(ahoraLocal())
   const [salida, setSalida] = useState(ahoraLocal())
   const [intentado, setIntentado] = useState(false)
@@ -148,8 +150,9 @@ export function DialogoParada({ op, abierto, onCerrar }: Props) {
   if (llegada && salida && salida < llegada) errores.salida = 'La salida debe ser posterior a la llegada'
   if (salida && new Date(localAInstant(salida)) > new Date()) errores.salida = 'No puede ser futura'
   return (
-    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Registrar parada" subtitulo="Hora de ingreso y salida en un embarcadero intermedio."
+    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Registrar parada" subtitulo="Hora de ingreso y salida en un embarcadero intermedio. Con la llegada registrada, la taquilla puede desembarcar."
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={() => { setIntentado(true); if (!Object.keys(errores).length) m.mutate() }}>Registrar parada</Boton></>}>
+      {!disponibles.length && <Alerta tono="info">No hay paradas intermedias pendientes en este recorrido.</Alerta>}
       <Campo etiqueta="Embarcadero" obligatorio error={intentado ? errores.embarcadero : undefined}>
         {(p) => <Selector {...p} vacio="Seleccione…" opciones={disponibles.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))} value={embarcadero} onChange={(e) => setEmbarcadero(e.target.value as Embarcaderos)} />}
       </Campo>
