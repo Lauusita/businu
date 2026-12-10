@@ -8,6 +8,7 @@ import java.util.UUID;
 /** Versión liviana para listados. */
 public record OperacionResumen(
         UUID id,
+        String codigo,
         Embarcaciones embarcacion,
         String embarcaderoOrigen,
         String embarcaderoDestino,

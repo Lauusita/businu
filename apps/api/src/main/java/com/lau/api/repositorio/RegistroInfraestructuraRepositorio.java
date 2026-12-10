@@ -18,6 +18,10 @@ public interface RegistroInfraestructuraRepositorio
 
     Optional<RegistroInfraestructura> findFirstByAyudaIdOrderByFechaHoraDesc(UUID ayudaId);
 
+    List<RegistroInfraestructura> findByEmbarcadero(Embarcaderos embarcadero);
+
+    List<RegistroInfraestructura> findByAyudaId(UUID ayudaId);
+
     long countByEmbarcaderoAndEstadoNot(Embarcaderos embarcadero, EstadoSeguimiento estado);
 
     long countByAyudaIdAndEstadoNot(UUID ayudaId, EstadoSeguimiento estado);

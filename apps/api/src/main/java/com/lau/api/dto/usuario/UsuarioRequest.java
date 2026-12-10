@@ -3,6 +3,7 @@ package com.lau.api.dto.usuario;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
@@ -20,5 +21,7 @@ public record UsuarioRequest(
         @NotNull @Positive Integer usuariosTransportados,
         @NotEmpty Map<Sexo, @NotNull @PositiveOrZero Integer> porSexo,
         @NotEmpty Map<GrupoEtario, @NotNull @PositiveOrZero Integer> porGrupoEtario,
-        @NotEmpty Map<Embarcaderos, @NotNull @PositiveOrZero Integer> porDestino) {
+        @NotEmpty Map<Embarcaderos, @NotNull @PositiveOrZero Integer> porDestino,
+        @PositiveOrZero Integer conBicicleta,                                     // opcional: 0 si falta
+        Map<TipoDiscapacidad, @NotNull @PositiveOrZero Integer> porDiscapacidad) { // opcional: subconjunto del total
 }

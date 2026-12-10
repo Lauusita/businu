@@ -4,6 +4,7 @@ import java.util.List;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -48,6 +49,12 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(RUTA_LOGIN, "/error").permitAll()
+                        // Formulario público de PQRS (código QR): la página y el envío; la gestión exige token
+                        .requestMatchers(HttpMethod.GET, "/pqrs", "/pqrs/index.html").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/pqrs/radicar").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/marca/**").permitAll()
+                        // Recuperación de contraseña: la protección es el token del correo, no el JWT
+                        .requestMatchers(HttpMethod.POST, "/auth/request-password-change", "/auth/new-password").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
@@ -57,7 +64,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of("http://localhost:5173"));     // Vite; agrega el dominio de producción
+        cors.setAllowedOrigins(List.of("http://localhost:5173", "https://businu.taqsas.co"));     // Vite; agrega el dominio de producción
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setExposedHeaders(List.of("X-Token-Expired", "Location"));

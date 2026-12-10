@@ -1,17 +1,18 @@
 package com.lau.api.dto.comunicacion;
 
 import com.lau.api.dominio.enums.comunicacion.TipoReferenciaFalla;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
-/** Comunicación de una falla o novedad por correo (R50). */
+/**
+ * Comunicación de una falla o novedad por correo al supervisor del contrato (R50, §4.4).
+ * El destinatario no se elige: siempre es el correo configurado en CORREO_SUPERVISOR.
+ * Para INFRAESTRUCTURA el asunto y el mensaje se generan a partir del registro si no se envían.
+ */
 public record ComunicacionRequest(
         @NotNull TipoReferenciaFalla referenciaTipo,
         @NotNull UUID referenciaId,
-        @Email @Size(max = 150) String destinatario,     // opcional: si falta, el correo del supervisor configurado
-        @NotBlank @Size(max = 200) String asunto,
-        @NotBlank @Size(max = 5000) String mensaje) {
+        @Size(max = 200) String asunto,
+        @Size(max = 5000) String mensaje) {
 }
