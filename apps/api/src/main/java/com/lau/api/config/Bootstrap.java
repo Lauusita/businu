@@ -67,8 +67,8 @@ public class Bootstrap implements ApplicationRunner {
         if (embarcaciones.count() > 0) {
             return;
         }
-        Embarcacion betanci = embarcacion(Embarcaciones.BETANCI, "FL-MTR-0001", "SZK-41A001", "SZK-41A002");
-        Embarcacion yapel = embarcacion(Embarcaciones.YAPEL, "FL-MTR-0002", "SZK-41B003", "SZK-41B004");
+        Embarcacion betanci = embarcacion(Embarcaciones.BETANCI, "1072N79564", "3B601567", "3B612780");
+        Embarcacion yapel = embarcacion(Embarcaciones.YAPEL, "1072N79558", "3B61347", "3B60995");
         embarcaciones.saveAll(List.of(betanci, yapel));
 
         crearPersonal();
@@ -78,7 +78,7 @@ public class Bootstrap implements ApplicationRunner {
     // ---------------------------------------------------------------- Embarcaciones
 
     private static Embarcacion embarcacion(Embarcaciones nombre, String patente, String serialBabor, String serialEstribor) {
-        Embarcacion e = new Embarcacion(patente, nombre, 40);
+        Embarcacion e = new Embarcacion(patente, nombre, 38);
         e.setConstructor("COTECMAR");
         e.setAnioConstruccion(2025);
         e.agregarMotor("Mercury", "SEAPRO", serialBabor, 300);
@@ -136,12 +136,12 @@ public class Bootstrap implements ApplicationRunner {
         LocalDate ayer = diaHabilAnterior(LocalDate.now(COLOMBIA));
         List<Operacion> viajes = List.of(
                 // Betancí: Rancho Grande → Centro Verde y regreso
-                viaje(betanci, true, ayer, 6, 30, 22, 10, "1067900011", "1067900012", "1067900021"),
+                viaje(betanci, true, ayer, 6, 10, 6, 10, "1067900011", "1067900012", "1067900021"),
                 viaje(betanci, false, ayer, 8, 25, 0, 12, "1067900011", "1067900012", "1067900021"),
-                viaje(betanci, true, ayer, 14, 40, 15, 18, "1067900015", "1067900016", "1067900023"),
+                viaje(betanci, true, ayer, 14, 30, 15, 18, "1067900015", "1067900016", "1067900023"),
                 // Yapel: sentido contrario
                 viaje(yapel, false, ayer, 6, 18, 6, 9, "1067900013", "1067900014", "1067900022"),
-                viaje(yapel, true, ayer, 8, 35, 10, 14, "1067900013", "1067900014", "1067900022")
+                viaje(yapel, true, ayer, 8, 20, 10, 14, "1067900013", "1067900014", "1067900022")
         );
 
         // Un viaje suspendido por tormenta (§7.1.7), sin pasajeros
