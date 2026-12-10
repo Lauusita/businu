@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
-  Anchor, ArrowDownToLine, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
+  Anchor, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
   TriangleAlert, UserMinus, UserPlus, UsersRound,
 } from 'lucide-react'
 import { useParams } from 'react-router'
@@ -32,7 +32,7 @@ import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } from './AccionesViaje'
 import { DialogoDesembarque } from './Desembarque'
 import { DialogoEmbarque } from './DialogoEmbarque'
-import { paradasIntermedias } from './desembarque-utils'
+import { paradasIntermedias, refrescoSiEnCurso } from './desembarque-utils'
 
 const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string }[] = [
   { clave: 'aceiteMotor', etiqueta: 'Aceite de motor' },
@@ -53,8 +53,10 @@ export function DetalleViajePage() {
   const puedeDesembarcar = usePermiso('viajes.desembarcar')
   const puedeEmbarcar = usePermiso('viajes.embarcar')
   const [dialogo, setDialogo] = useState<Dialogo>(null)
-  const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id) })
-  const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id) })
+  // En curso se refresca solo: la taquilla ve la parada en cuanto el operador la registra
+  const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id), refetchInterval: (c) => refrescoSiEnCurso(c.state.data) })
+  const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id),
+    refetchInterval: () => refrescoSiEnCurso(q.data) })
 
   if (q.isLoading) return <Pagina titulo="Bitácora de viaje"><Cargando alto={320} /></Pagina>
   if (q.error || !q.data) return <Pagina titulo="Bitácora de viaje"><Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta></Pagina>
@@ -78,18 +80,20 @@ export function DetalleViajePage() {
     <Pagina
       titulo={`Bitácora ${codigo}`}
       migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' }, { etiqueta: codigo }]}
-      descripcion={enCurso ? 'Viaje en curso: registre las paradas, actualice las novedades y finalícelo al llegar.' : 'Consulta de la bitácora registrada · solo lectura.'}
+      descripcion={!enCurso ? 'Consulta de la bitácora registrada · solo lectura.'
+        : editable ? 'Viaje en curso: registre las paradas, actualice las novedades y finalícelo al llegar.'
+        : 'Viaje en curso: registre a los pasajeros que suben y bajan en cada embarcadero.'}
       acciones={
         <>
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>
-          {desembarcable && <Boton variante="suave" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>}
-          {embarcable && <Boton variante="suave" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Embarcar</Boton>}
+          {/* {desembarcable && <Boton variante="institucional" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>} */}
+          {embarcable && <Boton variante="institucional" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Pasajeros</Boton>}
           {editable && (
             <>
               <Boton variante="suave" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>
               <Boton variante="secundario" icono={<Anchor className="size-4" />} onClick={() => setDialogo('parada')}>Registrar parada</Boton>
               <Boton variante="peligro" icono={<StopCircle className="size-4" />} onClick={() => setDialogo('suspender')}>Suspender</Boton>
-              <Boton variante="institucional" icono={<Flag className="size-4" />} onClick={() => setDialogo('finalizar')}>Finalizar viaje</Boton>
+              <Boton variante="embarque" icono={<Flag className="size-4" />} onClick={() => setDialogo('finalizar')}>Finalizar viaje</Boton>
             </>
           )}
         </>
@@ -126,7 +130,7 @@ export function DetalleViajePage() {
           </ol>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Mini icono={<UsersRound className="size-4" />} etiqueta="Pasajeros" valor={entero(op.totalUsuariosTransportados)} />
+          <Mini icono={<UsersRound className="size-4" />} etiqueta="Total de Pasajeros Transportados" valor={entero(op.totalUsuariosTransportados)} />
           <Mini icono={<Gauge className="size-4" />} etiqueta="Duración" valor={op.fechaHoraFin ? duracion(op.fechaHoraInicio, op.fechaHoraFin) : 'En curso'} />
           <Mini icono={<TriangleAlert className="size-4" />} etiqueta="Novedades" valor={entero(novedadesCount)} />
           <Mini icono={<Gauge className="size-4" />} etiqueta="Horas de motor" valor={op.horasMotor !== undefined ? `${decimal(op.horasMotor)} h` : '—'} />

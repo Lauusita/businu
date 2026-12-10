@@ -13,7 +13,7 @@ import { viajesService } from '../../services/modules/viajes.service'
 import type { OcupacionTramo, OperacionResponse } from '../../types/api'
 import type { Embarcaderos } from '../../types/enums'
 import { entero, hora } from '../../utils/formato'
-import { paradasIntermedias } from './desembarque-utils'
+import { paradaRegistrada, paradasIntermedias } from './desembarque-utils'
 
 const tramoDe = (op: OperacionResponse, e: Embarcaderos) => op.ocupacion?.find((t) => t.embarcadero === e)
 
@@ -140,7 +140,7 @@ export function FormularioDesembarque({ op, parada, onRegistrado }: { op: Operac
 }
 
 /** Desembarques ya registrados en el viaje; se pueden eliminar mientras está en curso. */
-function ListaDesembarques({ op, parada }: { op: OperacionResponse; parada?: Embarcaderos }) {
+export function ListaDesembarques({ op, parada }: { op: OperacionResponse; parada?: Embarcaderos }) {
   const { avisar } = useAvisos()
   const actualizar = useActualizarOperacion(op)
   const puede = usePermiso('viajes.desembarcar') && op.estado === 'EN_CURSO'
@@ -183,11 +183,16 @@ export function PasoDesembarque({ op, parada }: { op: OperacionResponse; parada:
   const t = tramoDe(op, parada)
   if (!t?.paradaIntermedia || op.estado !== 'EN_CURSO' || !puede) return null
   const cupo = Math.max(0, op.capacidadPasajeros - t.aBordoAlZarpar)
+  const llego = paradaRegistrada(op, parada)
   return (
     <Tarjeta>
       <EncabezadoTarjeta titulo="1 · Desembarque en esta parada" icono={<ArrowDownToLine />}
         subtitulo="Registre primero cuántos bajaron: así se libera el cupo para los que suben." />
-      <FormularioDesembarque key={`${op.id}-${parada}-${t.bajanRegistrados}`} op={op} parada={parada} />
+      {llego ? (
+        <FormularioDesembarque key={`${op.id}-${parada}-${t.bajanRegistrados}`} op={op} parada={parada} />
+      ) : (
+        <AvisoParadaPendiente descripcion={t.descripcion} />
+      )}
       <ListaDesembarques op={op} parada={parada} />
       <BarraOcupacion aBordo={t.aBordoAlZarpar} capacidad={op.capacidadPasajeros} etiqueta={`A bordo al zarpar · cupo para ${entero(cupo)} más`} />
       <BarraOcupacion aBordo={t.bicicletasAlZarpar} capacidad={op.capacidadBicicletas}
@@ -241,28 +246,57 @@ export function OcupacionViaje({ op, onDesembarcar }: { op: OperacionResponse; o
   )
 }
 
-/** Modal de desembarque desde la bitácora: se elige la parada (si hay más de una) y se registra. */
+/** La embarcación aún no llega a la parada: el desembarque se habilita cuando el operador la registre. */
+export function AvisoParadaPendiente({ descripcion }: { descripcion: string }) {
+  return (
+    <Alerta tono="aviso" titulo={`Esperando la llegada a ${descripcion}`}>
+      El desembarque se habilita cuando el operador registre la parada. Esta pantalla se actualiza sola.
+    </Alerta>
+  )
+}
+
+/**
+ * Modal de desembarque desde la bitácora. Solo se elige parada si hay varias; las que aún no tienen la
+ * llegada registrada aparecen bloqueadas.
+ */
 export function DialogoDesembarque({ op, abierto, onCerrar }: { op: OperacionResponse; abierto: boolean; onCerrar: () => void }) {
   const paradas = paradasIntermedias(op)
-  const [parada, setParada] = useState<Embarcaderos | ''>(paradas.length === 1 ? paradas[0].embarcadero : '')
+  const listas = paradas.filter((p) => paradaRegistrada(op, p.embarcadero))
+  const [elegida, setParada] = useState<Embarcaderos | ''>('')
+  // Con una sola parada disponible no hay nada que elegir
+  const parada = elegida || (listas.length === 1 ? listas[0].embarcadero : '')
   if (!abierto) return null
+  const t = parada ? tramoDe(op, parada) : undefined
   return (
-    <Modal abierto onCerrar={onCerrar} ancho="sm" titulo="Registrar desembarque" subtitulo="Pasajeros que bajan en una parada intermedia">
+    <Modal abierto onCerrar={onCerrar} ancho="sm" titulo={t ? `Desembarque en ${t.descripcion}` : 'Registrar desembarque'}
+      subtitulo={`Viaje ${op.codigo} · pasajeros que bajan en una parada intermedia`}>
       {!paradas.length ? (
         <Alerta tono="info">Este recorrido no tiene paradas intermedias: en el destino final bajan todos.</Alerta>
+      ) : !listas.length ? (
+        <AvisoParadaPendiente descripcion={paradas.map((p) => p.descripcion).join(' / ')} />
       ) : (
         <>
           {paradas.length > 1 && (
             <div className="grid grid-cols-1 gap-2">
-              {paradas.map((p) => (
-                <button key={p.embarcadero} type="button" onClick={() => setParada(p.embarcadero)}
-                  className={cn('rounded-[12px] border px-3.5 py-3 text-left text-[14px] font-bold cursor-pointer', parada === p.embarcadero ? 'border-azul bg-azul-suave text-azul' : 'border-borde bg-white')}>
-                  {p.descripcion}
-                </button>
-              ))}
+              {paradas.map((p) => {
+                const llego = paradaRegistrada(op, p.embarcadero)
+                return (
+                  <button key={p.embarcadero} type="button" disabled={!llego} onClick={() => setParada(p.embarcadero)}
+                    className={cn('rounded-[12px] border px-3.5 py-3 text-left text-[14px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
+                      parada === p.embarcadero ? 'border-azul bg-azul-suave text-azul' : 'border-borde bg-white')}>
+                    {p.descripcion}
+                    {!llego && <span className="block text-[12px] font-normal text-texto-2">Llegada pendiente de registro</span>}
+                  </button>
+                )
+              })}
             </div>
           )}
-          {parada && <FormularioDesembarque key={parada} op={op} parada={parada} onRegistrado={onCerrar} />}
+          {parada && (
+            <>
+              <FormularioDesembarque key={parada} op={op} parada={parada} onRegistrado={onCerrar} />
+              <ListaDesembarques op={op} parada={parada} />
+            </>
+          )}
         </>
       )}
     </Modal>

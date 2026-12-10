@@ -477,6 +477,11 @@ public class Operacion extends BaseEntity {
         return desembarques.stream().filter(d -> d.getEmbarcadero() == parada).mapToInt(Desembarque::getCantidad).sum();
     }
 
+    /** La embarcación ya pasó por el embarcadero: tiene su parada (hora de ingreso) registrada. */
+    public boolean paradaRegistrada(Embarcaderos e) {
+        return paradas.stream().anyMatch(p -> p.getEmbarcadero() == e);
+    }
+
     /** Se desembarca solo en paradas intermedias: en el destino final bajan todos. */
     public boolean esParadaIntermedia(Embarcaderos e) {
         return estaEnRecorrido(e) && e != embarcaderoOrigen && e != embarcaderoDestino;
@@ -499,6 +504,11 @@ public class Operacion extends BaseEntity {
         if (!esParadaIntermedia(parada)) {
             throw new BusinessException(parada.getDescripcion() + " no es una parada intermedia de este recorrido; "
                     + "en el destino final desembarcan todos");
+        }
+        // Solo se desembarca cuando la embarcación ya llegó: el operador registra la parada (hora de ingreso)
+        if (!paradaRegistrada(parada)) {
+            throw new BusinessException("Aún no se ha registrado la llegada a " + parada.getDescripcion()
+                    + ". El operador debe registrar la parada antes de desembarcar pasajeros");
         }
         if (cantidad <= 0) {
             throw new BusinessException("Indique cuántos pasajeros bajaron (mayor que 0)");
