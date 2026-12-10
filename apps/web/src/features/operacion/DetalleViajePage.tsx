@@ -342,7 +342,7 @@ function DialogoTripulante({ op, onCerrar }: { op: OperacionResponse; onCerrar: 
 function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; error: unknown; datos?: Awaited<ReturnType<typeof usuariosService.porOperacion>> }) {
   return (
     <Tarjeta sinRelleno>
-      <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Usuarios registrados en taquilla" icono={<UsersRound />} subtitulo="Abordajes de este viaje (numeral 4.2)" /></div>
+      <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Usuarios registrados en taquilla" icono={<UsersRound />} subtitulo="Abordajes de este viaje" /></div>
       {cargando ? <Cargando alto={80} /> : error ? <ErrorCarga error={error} /> : !datos?.length ? (
         <p className="m-0 px-5 pb-5 text-[13px] text-texto-2">Aún no hay usuarios registrados para este viaje.</p>
       ) : (

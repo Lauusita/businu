@@ -77,7 +77,7 @@ export function DetalleEmbarcacionPage() {
     <Pagina
       titulo={nombre}
       migas={[{ etiqueta: 'Embarcaciones', a: '/embarcaciones' }, { etiqueta: nombre }]}
-      descripcion="Hoja de vida y seguimiento técnico de la embarcación (numeral 4.3)."
+      descripcion="Hoja de vida y seguimiento técnico de la embarcación."
       acciones={puedePdf && <Boton variante="secundario" icono={<Download className="size-4" />} cargando={descargando} onClick={descargarPdf}>Descargar hoja de vida</Boton>}
     >
       <Tarjeta className="!flex-row flex-wrap items-center gap-5">

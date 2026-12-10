@@ -50,7 +50,7 @@ export function RegistroUsuariosPage() {
     <Pagina
       titulo="Registro de usuarios"
       migas={[{ etiqueta: 'Usuarios' }, { etiqueta: 'Registro' }]}
-      descripcion="Registro de cada abordaje (numeral 4.2). Pensado para uso rápido en taquilla."
+      descripcion="Registro de cada abordaje."
       acciones={veCaracterizacion && <Boton variante="secundario" a="/usuarios">Ver caracterización <ArrowRight className="size-4" /></Boton>}
     >
       <RegistroUsuarios />

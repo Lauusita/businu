@@ -81,7 +81,7 @@ export function ViajesPage() {
     <Pagina
       titulo="Viajes"
       migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes' }]}
-      descripcion="Bitácoras de viaje registradas durante la operación piloto (numeral 4.1 del anexo técnico)."
+      descripcion="Bitácoras de viaje registradas durante la operación."
       acciones={
         <>
           <BotonExportar conjunto="VIAJES" />

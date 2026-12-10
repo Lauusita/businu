@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { BookOpenCheck, FileChartColumn, UsersRound } from 'lucide-react'
+// import { BookOpenCheck, FileChartColumn, UsersRound } from 'lucide-react'
 import { IlustracionEmbarcacion, Logo } from '../../components/brand/Marca'
 import { PiePagina } from '../../components/brand/Footer'
+import { BookOpenCheck } from 'lucide-react'
 
 /** Plantilla 01: panel amarillo institucional a la izquierda y formulario a la derecha. */
 export function MarcoAcceso({ children }: { children: ReactNode }) {
@@ -14,10 +15,10 @@ export function MarcoAcceso({ children }: { children: ReactNode }) {
           </div>
           <div className="flex flex-col gap-5 lg:mt-20">
             <Logo tamano={300} className="!text-noche text-[56px] sm:text-[88px]" />
-            <p className="m-0 font-titulo text-[20px] sm:text-[22px] text-noche max-w-[460px] leading-snug">
-              Sistema de gestión y supervisión del transporte fluvial de pasajeros sobre el río Sinú.
+            <p className="m-0 font-titulo text-[18px] sm:text-[18px] text-noche max-w-[460px] leading-snug">
+              <BookOpenCheck className="size-5 inline mr-2" /> Sistema de gestión y supervisión del transporte fluvial de pasajeros sobre el río Sinú.
             </p>
-            <ul className="m-0 p-0 list-none flex flex-col gap-3 text-[14px] text-noche font-semibold">
+            {/* <ul className="m-0 p-0 list-none flex flex-col gap-3 text-[14px] text-noche font-semibold">
               {[
                 [BookOpenCheck, 'Bitácoras de viaje y hojas de vida'],
                 [UsersRound, 'Registro y caracterización de usuarios'],
@@ -31,7 +32,7 @@ export function MarcoAcceso({ children }: { children: ReactNode }) {
                   </li>
                 )
               })}
-            </ul>
+            </ul> */}
           </div>
           <div className="hidden lg:block mt-auto max-w-[512px]">
             <IlustracionEmbarcacion />

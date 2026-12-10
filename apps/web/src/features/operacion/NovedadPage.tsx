@@ -60,7 +60,7 @@ export function NovedadPage() {
           </Tarjeta>
           {tipo === 'INFRAESTRUCTURA' ? (
             <Tarjeta>
-              <PasoTarjeta numero={2} titulo="Descripción y evidencias" subtitulo="Queda como registro de infraestructura tipo «Novedad» (numeral 4.4)" />
+              <PasoTarjeta numero={2} titulo="Descripción y evidencias" subtitulo="Queda como registro de infraestructura tipo «Novedad»" />
               <FormularioRegistroInfra tipoFijo="NOVEDAD" />
             </Tarjeta>
           ) : (

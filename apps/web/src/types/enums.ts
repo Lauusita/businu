@@ -178,11 +178,9 @@ export type AgrupacionSerie = 'DIA' | 'SEMANA' | 'MES'
 export const AGRUPACION: Record<AgrupacionSerie, string> = { DIA: 'Día', SEMANA: 'Semana', MES: 'Mes' }
 
 // ---------- Combustible ----------
-export type TipoCombustible = 'GASOLINA_CORRIENTE' | 'GASOLINA_EXTRA' | 'ACPM'
+export type TipoCombustible = 'GASOLINA_CORRIENTE'
 export const TIPO_COMBUSTIBLE: Record<TipoCombustible, string> = {
-  GASOLINA_CORRIENTE: 'Gasolina corriente',
-  GASOLINA_EXTRA: 'Gasolina extra',
-  ACPM: 'ACPM (diésel)',
+  GASOLINA_CORRIENTE: 'Gasolina corriente'
 }
 
 // ---------- Mantenimiento ----------
