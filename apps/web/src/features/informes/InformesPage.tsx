@@ -36,7 +36,7 @@ export function InformesPage() {
   const q = useQuery({ queryKey: ['informe', mes], queryFn: () => informesService.obtener(mes) })
   return (
     <Pagina titulo="Informes mensuales de operación" migas={[{ etiqueta: 'Informes y reportes' }]}
-      descripcion="Consulta, redacta, cierra y entrega el informe mensual consolidado para el supervisor del contrato (numeral 4.7).">
+      descripcion="Consulta, redacta, cierra y entrega el informe mensual consolidado para el supervisor del contrato.">
       <div className="grid xl:grid-cols-[260px_minmax(0,1.5fr)_minmax(0,1fr)] gap-5 items-start">
         <Tarjeta>
           <EncabezadoTarjeta titulo="Informes de la operación piloto" icono={<FileChartColumn />} />
@@ -53,7 +53,7 @@ export function InformesPage() {
           </ul>
           {/* desactivado temporalmente */}
           {/* <Campo etiqueta="Otro mes">{(p) => <Entrada {...p} type="month" max={mesActual()} value={otroMes} onChange={(e) => { setOtroMes(e.target.value); if (e.target.value) setMes(e.target.value) }} />}</Campo> */}
-          <Alerta tono="dorado">Plazo de ejecución: 5 meses. Un informe mensual al supervisor del contrato (numeral 4.7).</Alerta>
+          <Alerta tono="dorado">Plazo de ejecución: 5 meses. Un informe mensual al supervisor del contrato.</Alerta>
         </Tarjeta>
         {q.isLoading ? <Tarjeta><Cargando alto={320} /></Tarjeta> : q.error || !q.data ? <Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta> : <Informe key={mes + q.data.estado} inf={q.data} />}
         <div className="flex flex-col gap-5 min-w-0">
@@ -187,7 +187,7 @@ function Exportaciones() {
   const [abierto, setAbierto] = useState(false)
   return (
     <Tarjeta>
-      <EncabezadoTarjeta titulo="Exportaciones" subtitulo="Registros en Excel o CSV (numeral 4.8)" icono={<FileSpreadsheet />} />
+      <EncabezadoTarjeta titulo="Exportaciones" subtitulo="Registros en Excel o CSV" icono={<FileSpreadsheet />} />
       <Selector aria-label="Conjunto de datos" opciones={opciones(CONJUNTO_EXPORTACION)} value={conjunto} onChange={(e) => setConjunto(e.target.value as ConjuntoExportacion)} />
       <Boton variante="primario" icono={<Download className="size-4" />} onClick={() => setAbierto(true)}>Exportar</Boton>
       <DialogoExportar abierto={abierto} onCerrar={() => setAbierto(false)} conjunto={conjunto} />

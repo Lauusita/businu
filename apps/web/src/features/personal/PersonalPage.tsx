@@ -59,7 +59,7 @@ export function PersonalPage() {
     <Pagina
       titulo="Personal"
       migas={[{ etiqueta: 'Personal' }]}
-      descripcion="Equipo de la operación (numeral 7.3) y su documentación (numeral 4.6)."
+      descripcion="Equipo de la operación y su documentación."
       acciones={<Boton icono={<UserPlus className="size-4" />} onClick={() => setVincular(true)}>Vincular colaborador</Boton>}
     >
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">

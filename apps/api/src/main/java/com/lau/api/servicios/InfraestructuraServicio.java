@@ -26,9 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import com.lau.api.dominio.enums.seguimiento.ComponenteInfraestructura;
+import com.lau.api.dto.infraestructura.EstadoInfraestructuraResponse.EstadoComponente;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -97,19 +101,11 @@ public class InfraestructuraServicio {
     }
 
     @Transactional
-    public RegistroInfraestructuraResponse comunicarSupervisor(UUID id, ComunicarSupervisorRequest r, UUID usuarioId) {
-        Personal supervisor = buscarPersonal(usuarioId);
-        RegistroInfraestructura reg = buscar(id);
-        reg.comunicarSupervisor(r.fecha() != null ? r.fecha() : Instant.now(), r.medio(), r.referencia(), supervisor);
-        return toResponse(reg);
-    }
-
-    @Transactional
     public RegistroInfraestructuraResponse cerrar(UUID id, CerrarRegistroRequest r, UUID usuarioId) {
         Personal supervisor = buscarPersonal(usuarioId);
         exigirRol(supervisor, Rol.SUPERVISOR);
         RegistroInfraestructura reg = buscar(id);
-        reg.cerrar(r.fecha() != null ? r.fecha() : Instant.now(), r.observacion(), supervisor);
+        reg.cerrar(r.fecha() != null ? r.fecha() : Instant.now(), r.observacion(), r.estadoAlCierre(), supervisor);
         return toResponse(reg);
     }
 
@@ -137,24 +133,38 @@ public class InfraestructuraServicio {
                 .stream().map(this::toResponse).toList();
     }
 
-    /** Tablero: estado actual = estado observado en el último registro. */
+    /**
+     * Tablero: por cada componente rige su último evento (el estado observado en un registro o el estado
+     * dejado al cerrarlo); el estado del embarcadero o la ayuda es el peor de sus componentes.
+     */
     public List<EstadoInfraestructuraResponse> tablero() {
         List<EstadoInfraestructuraResponse> filas = new ArrayList<>();
         for (Embarcaderos e : Embarcaderos.values()) {
-            Optional<RegistroInfraestructura> ultimo = registros.findFirstByEmbarcaderoOrderByFechaHoraDesc(e);
-            filas.add(new EstadoInfraestructuraResponse("EMBARCADERO", e.name(),
-                    ultimo.map(RegistroInfraestructura::getEstadoObservado).orElse(EstadoActivo.OPERATIVO),
-                    ultimo.map(RegistroInfraestructura::getFechaHora).orElse(null),
-                    registros.countByEmbarcaderoAndEstadoNot(e, EstadoSeguimiento.CERRADO)));
+            filas.add(fila("EMBARCADERO", e.name(), registros.findByEmbarcadero(e)));
         }
         for (AyudaNavegacion a : ayudas.findByActivaTrueOrderByCodigo()) {
-            Optional<RegistroInfraestructura> ultimo = registros.findFirstByAyudaIdOrderByFechaHoraDesc(a.getId());
-            filas.add(new EstadoInfraestructuraResponse("AYUDA", a.getCodigo(),
-                    ultimo.map(RegistroInfraestructura::getEstadoObservado).orElse(EstadoActivo.OPERATIVO),
-                    ultimo.map(RegistroInfraestructura::getFechaHora).orElse(null),
-                    registros.countByAyudaIdAndEstadoNot(a.getId(), EstadoSeguimiento.CERRADO)));
+            filas.add(fila("AYUDA", a.getCodigo(), registros.findByAyudaId(a.getId())));
         }
         return filas;
+    }
+
+    private static EstadoInfraestructuraResponse fila(String tipo, String id, List<RegistroInfraestructura> regs) {
+        Map<ComponenteInfraestructura, RegistroInfraestructura> vigente = new EnumMap<>(ComponenteInfraestructura.class);
+        for (RegistroInfraestructura r : regs) {
+            vigente.merge(r.getComponente(), r, (x, y) ->
+                    y.momentoEstadoVigente().isAfter(x.momentoEstadoVigente()) ? y : x);
+        }
+        List<EstadoComponente> componentes = vigente.values().stream()
+                .map(r -> new EstadoComponente(r.getComponente(), r.estadoVigente(), r.momentoEstadoVigente()))
+                .sorted(Comparator.comparing(EstadoComponente::estado).reversed()
+                        .thenComparing(EstadoComponente::componente))
+                .toList();
+        EstadoActivo peor = componentes.stream().map(EstadoComponente::estado)
+                .max(Comparator.naturalOrder()).orElse(EstadoActivo.OPERATIVO);
+        Instant ultimaRevision = regs.stream().map(RegistroInfraestructura::getFechaHora)
+                .max(Comparator.naturalOrder()).orElse(null);
+        long abiertos = regs.stream().filter(r -> r.getEstado() != EstadoSeguimiento.CERRADO).count();
+        return new EstadoInfraestructuraResponse(tipo, id, peor, ultimaRevision, abiertos, componentes);
     }
 
     // ---------------------------------------------------------------- Auxiliares
@@ -193,7 +203,7 @@ public class InfraestructuraServicio {
                 c == null ? null : new ComunicacionDTO(c.getFecha(), c.getMedio(), c.getReferencia(),
                         c.getComunicadoPor().nombreCompleto()),
                 r.getFechaCierre() == null ? null : new CierreDTO(r.getFechaCierre(), r.getObservacionCierre(),
-                        r.getCerradoPor().nombreCompleto()),
+                        r.estadoVigente(), r.getCerradoPor().nombreCompleto()),
                 r.getRegistradoPor().nombreCompleto(),
                 r.getEvidencias().stream()
                         .map(e -> new com.lau.api.dto.combustible.AbastecimientoResponse.SoporteDTO(

@@ -56,7 +56,7 @@ export function DialogoExportar({ abierto, onCerrar, conjunto }: { abierto: bool
       abierto={abierto}
       onCerrar={onCerrar}
       titulo={`Exportar · ${CONJUNTO_EXPORTACION[conjunto]}`}
-      subtitulo="Numeral 4.8: los registros del periodo en Excel o CSV."
+      subtitulo="Los registros del periodo en Excel o CSV."
       ancho="sm"
       pie={
         <>

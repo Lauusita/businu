@@ -57,7 +57,7 @@ export function DetalleEmbarcaderoPage() {
       <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
         <div className="flex flex-col gap-5 min-w-0">
           <Tarjeta>
-            <EncabezadoTarjeta titulo="Componentes del embarcadero" subtitulo="Condición según el último registro de cada componente" icono={<ClipboardList />} />
+            <EncabezadoTarjeta titulo="Componentes del embarcadero" subtitulo="Condición vigente de cada componente (último registro o cierre)" icono={<ClipboardList />} />
             {recientes.isLoading ? <Cargando /> : recientes.error ? <ErrorCarga error={recientes.error} /> : porComponente.size === 0 ? (
               <Vacio titulo="Sin revisiones registradas">Registre la primera revisión del embarcadero.</Vacio>
             ) : (
@@ -66,7 +66,8 @@ export function DetalleEmbarcaderoPage() {
                   <div key={r.componente} className="rounded-[14px] border border-borde p-3.5 flex flex-col gap-2">
                     <div className="flex items-start justify-between gap-2">
                       <b className="text-[14px]">{COMPONENTE[r.componente].etiqueta}</b>
-                      <EstadoActivoInsignia estado={r.estadoObservado} />
+                      {/* Estado vigente del tablero: considera el estado dejado al cerrar el registro */}
+                      <EstadoActivoInsignia estado={t?.componentes?.find((c) => c.componente === r.componente)?.estado ?? r.estadoObservado} />
                     </div>
                     <p className="m-0 text-[12.5px] text-texto-2 line-clamp-3">{r.descripcion}</p>
                     <span className="text-[11.5px] text-texto-3">{fechaHora(r.fechaHora)}</span>

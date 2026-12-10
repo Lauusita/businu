@@ -6,6 +6,7 @@ import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.AgrupacionSerie;
 import com.lau.api.dominio.enums.pasajeros.FranjaHoraria;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import com.lau.api.dto.usuario.ConsolidadoDemandaResponse;
 import com.lau.api.dto.usuario.ConsolidadoDemandaResponse.*;
@@ -35,7 +36,7 @@ public class ConsolidadoDemandaServicio {
     /** Abordajes filtrados: base de todas las consultas. */
     private static final String BASE = """
             WITH base AS (
-                SELECT u.id, u.usuarios_transportados AS n, u.embarcadero_abordaje AS origen,
+                SELECT u.id, u.usuarios_transportados AS n, u.con_bicicleta AS bici, u.embarcadero_abordaje AS origen,
                        u.operacion_id, o.estado,
                        (u.fecha_hora AT TIME ZONE :zona) AS local
                 FROM usuarios u
@@ -76,6 +77,7 @@ public class ConsolidadoDemandaServicio {
         // ---- Totales (incluye suspendidos, que además se informan aparte)
         Map<String, Object> t = jdbc.queryForMap(BASE + """
                 SELECT COALESCE(SUM(n), 0) AS usuarios, COUNT(DISTINCT operacion_id) AS viajes,
+                       COALESCE(SUM(bici), 0) AS bicicletas,
                        COALESCE(SUM(n) FILTER (WHERE estado = 'SUSPENDIDA'), 0) AS usuarios_susp,
                        COUNT(DISTINCT operacion_id) FILTER (WHERE estado = 'SUSPENDIDA') AS viajes_susp
                 FROM base
@@ -140,6 +142,14 @@ public class ConsolidadoDemandaServicio {
                     porDestino.merge(d, c, Integer::sum);
                 });
 
+        // ---- Accesibilidad: usuarios con discapacidad por tipo (subconjunto del total)
+        Map<TipoDiscapacidad, Integer> porDiscapacidad = vacio(TipoDiscapacidad.class);
+        jdbc.query(BASE + """
+                SELECT x.tipo_discapacidad AS k, SUM(x.cantidad) AS c
+                FROM base b JOIN usuarios_discapacidad x ON x.usuario_id = b.id GROUP BY 1
+                """, p, rs -> { porDiscapacidad.put(TipoDiscapacidad.valueOf(rs.getString("k")), rs.getInt("c")); });
+        int conDiscapacidad = porDiscapacidad.values().stream().mapToInt(Integer::intValue).sum();
+
         // ---- Serie de tiempo
         List<Punto> serie = jdbc.query(BASE + """
                 SELECT CAST(date_trunc(:unidad, local) AS date) AS f, SUM(n) AS c, COUNT(DISTINCT operacion_id) AS v
@@ -149,7 +159,8 @@ public class ConsolidadoDemandaServicio {
         return new ConsolidadoDemandaResponse(ini, fin, embarcacion, origen, unidad, total, viajes,
                 viajes == 0 ? null : BigDecimal.valueOf(total).divide(BigDecimal.valueOf(viajes), 1, RoundingMode.HALF_UP),
                 new Suspendidos(entero(t.get("viajes_susp")), entero(t.get("usuarios_susp"))),
-                porSexo, porGrupo, porOrigen, porDestino, od, porFranja, porHora, serie);
+                porSexo, porGrupo, porOrigen, porDestino, od, porFranja, porHora, serie,
+                entero(t.get("bicicletas")), conDiscapacidad, porDiscapacidad);
     }
 
     private static <K extends Enum<K>> Map<K, Integer> vacio(Class<K> tipo) {

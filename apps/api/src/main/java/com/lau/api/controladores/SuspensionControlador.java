@@ -39,7 +39,7 @@ public class SuspensionControlador {
         return ResponseEntity.created(URI.create("/embarcaciones/" + embarcacionId + "/suspensiones/" + s.id())).body(s);
     }
 
-    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    @PreAuthorize("hasRole('SUPERVISOR')")
     @PostMapping("/{suspensionId}/levantar")
     public SuspensionResponse levantar(@PathVariable UUID embarcacionId, @PathVariable UUID suspensionId,
                                        @Valid @RequestBody LevantarSuspensionRequest request,

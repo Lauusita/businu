@@ -4,6 +4,7 @@ import org.hibernate.envers.Audited;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.exceptions.BusinessException;
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -20,6 +21,7 @@ import lombok.NoArgsConstructor;
  *
  * <p>Ej.: en Rancho Grande abordan 30 → sexo {FEMENINO: 20, MASCULINO: 10},
  * grupo etario {...}, destino {CENTRO_CALLE_22: 8, CENTRO_VERDE: 22}. Cada distribución suma 30.
+ * Aparte, y sin tener que sumar 30: cuántos suben con bicicleta y cuántos con discapacidad, por tipo.
  */
 @Getter
 @Entity
@@ -66,6 +68,21 @@ public class Usuario extends BaseEntity {
     @Column(name = "cantidad", nullable = false)
     private Map<Embarcaderos, Integer> porDestino = new EnumMap<>(Embarcaderos.class);
 
+    /** Cuántos de los usuarios del abordaje suben con bicicleta (usan el apoya bicicletas). */
+    @Column(name = "con_bicicleta", nullable = false)
+    private int conBicicleta;
+
+    /**
+     * Usuarios con discapacidad por tipo. Es un subconjunto del abordaje (no tiene que sumar el total):
+     * cada persona se cuenta una vez. Vacío si no subió ninguna.
+     */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "usuarios_discapacidad", joinColumns = @JoinColumn(name = "usuario_id"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "tipo_discapacidad", length = 30)
+    @Column(name = "cantidad", nullable = false)
+    private Map<TipoDiscapacidad, Integer> porDiscapacidad = new EnumMap<>(TipoDiscapacidad.class);
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "registrado_por_id", nullable = false)
     private Personal registradoPor;
@@ -106,6 +123,30 @@ public class Usuario extends BaseEntity {
         actualizar(porDestino, destino, cantidad);
     }
 
+    /** Usuarios que suben con bicicleta: no pueden ser más que los del abordaje. */
+    public void registrarBicicletas(int cantidad) {
+        if (cantidad < 0) {
+            throw new BusinessException("La cantidad de usuarios con bicicleta no puede ser negativa");
+        }
+        if (cantidad > usuariosTransportados) {
+            throw new BusinessException("Hay " + cantidad + " usuarios con bicicleta y el abordaje es de "
+                    + usuariosTransportados);
+        }
+        this.conBicicleta = cantidad;
+    }
+
+    public void registrarDiscapacidad(TipoDiscapacidad tipo, int cantidad) {
+        actualizar(porDiscapacidad, tipo, cantidad);
+    }
+
+    public int totalConDiscapacidad() {
+        return porDiscapacidad.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    public Map<TipoDiscapacidad, Integer> getPorDiscapacidad() {
+        return Collections.unmodifiableMap(porDiscapacidad);
+    }
+
     public Map<Sexo, Integer> getPorSexo() {
         return Collections.unmodifiableMap(porSexo);
     }
@@ -124,6 +165,13 @@ public class Usuario extends BaseEntity {
         exigirSuma("sexo", porSexo);
         exigirSuma("grupo etario", porGrupoEtario);
         exigirSuma("destino", porDestino);
+        if (totalConDiscapacidad() > usuariosTransportados) {
+            throw new BusinessException("Hay " + totalConDiscapacidad() + " usuarios con discapacidad y el abordaje es de "
+                    + usuariosTransportados + " (cada persona se cuenta una sola vez)");
+        }
+        if (conBicicleta > usuariosTransportados) {
+            throw new BusinessException("Hay más usuarios con bicicleta que usuarios en el abordaje");
+        }
     }
 
     private static <K> void actualizar(Map<K, Integer> distribucion, K clave, int cantidad) {

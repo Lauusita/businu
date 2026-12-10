@@ -10,19 +10,31 @@ import { COMPONENTE, EMBARCADERO, TIPO_REGISTRO_INFRA } from '../../types/enums'
 import { fechaHora } from '../../utils/formato'
 import { cn } from '../../components/ui/cn'
 
-/** «Alertas y novedades»: registros de infraestructura abiertos y los pendientes de comunicar (§4.4). */
+/**
+ * «Alertas y novedades»: registros de infraestructura sin cerrar (§4.4). Comunicar no es cerrar:
+ * un registro COMUNICADO sigue siendo una alerta hasta que el supervisor lo cierra.
+ */
 export function AlertasPanel() {
   const abiertos = useQuery({
-    queryKey: ['infraestructura', 'registros', { estado: 'ABIERTO', size: 4 }],
-    queryFn: () => infraestructuraService.registros({ estado: 'ABIERTO' }, { size: 4 }),
+    queryKey: ['infraestructura', 'registros', 'alertas'],
+    queryFn: async () => {
+      const [a, c] = await Promise.all([
+        infraestructuraService.registros({ estado: 'ABIERTO' }, { size: 4 }),
+        infraestructuraService.registros({ estado: 'COMUNICADO' }, { size: 4 }),
+      ])
+      return {
+        total: a.page.totalElements + c.page.totalElements,
+        content: [...a.content, ...c.content].sort((x, y) => y.fechaHora.localeCompare(x.fechaHora)).slice(0, 4),
+      }
+    },
   })
-  const total = abiertos.data?.page.totalElements ?? 0
+  const total = abiertos.data?.total ?? 0
   return (
     <Tarjeta>
       <EncabezadoTarjeta
         titulo="Alertas y novedades"
-        subtitulo="Registros de infraestructura abiertos que requieren seguimiento"
-        acciones={total > 0 ? <Insignia tono="err">{total} abiertas</Insignia> : undefined}
+        subtitulo="Registros de infraestructura sin cerrar que requieren seguimiento"
+        acciones={total > 0 ? <Insignia tono="err">{total} sin cerrar</Insignia> : undefined}
       />
       {abiertos.isLoading ? <Cargando /> : abiertos.error ? <ErrorCarga error={abiertos.error} onReintentar={() => abiertos.refetch()} /> :
         total === 0 ? <Vacio titulo="Sin novedades abiertas">No hay registros de infraestructura pendientes.</Vacio> : (
@@ -39,6 +51,7 @@ export function AlertasPanel() {
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11.5px] font-bold text-texto-2">
                       {fechaHora(r.fechaHora)} <SeveridadInsignia severidad={r.severidad} />
                       {r.pendienteDeComunicar && <span className="inline-flex items-center gap-1 text-error"><Megaphone className="size-3.5" /> Sin comunicar al supervisor</span>}
+                      {r.estado === 'COMUNICADO' && <Insignia tono="info">Comunicado · pendiente de cierre</Insignia>}
                     </div>
                   </div>
                 </div>

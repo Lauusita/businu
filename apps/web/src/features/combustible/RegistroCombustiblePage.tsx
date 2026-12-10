@@ -73,7 +73,7 @@ export function RegistroCombustiblePage() {
     <Pagina
       titulo="Registrar abastecimiento"
       migas={[{ etiqueta: 'Combustible', a: '/combustible' }, { etiqueta: 'Nuevo abastecimiento' }]}
-      descripcion="Registro detallado del combustible utilizado en la operación (numeral 4.5)."
+      descripcion="Registro detallado del combustible utilizado en la operación."
       acciones={<Boton variante="secundario" a="/combustible" icono={<History className="size-4" />}>Ver historial</Boton>}
     >
       <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
@@ -142,7 +142,7 @@ export function RegistroCombustiblePage() {
           </Tarjeta>
           <Tarjeta>
             <EncabezadoTarjeta titulo="Recuerda" icono={<Info />} tono="dorado" />
-            <p className="m-0 text-[13px] text-texto-2">El abastecimiento se realiza sin pasajeros a bordo y con el motor apagado (numeral 7.1.10). Queda asociado a la bitácora del siguiente viaje.</p>
+            <p className="m-0 text-[13px] text-texto-2">El abastecimiento se realiza sin pasajeros a bordo y con el motor apagado. Queda asociado a la bitácora del siguiente viaje.</p>
           </Tarjeta>
         </div>
       </div>

@@ -20,7 +20,7 @@ import { abrirEnPestana } from '../../utils/descargas'
 import { bytes, fecha, mesActual, mesLargo, textoReal } from '../../utils/formato'
 import { Trazabilidad } from '../compartido/Trazabilidad'
 
-/** Plantilla 15 · Ficha del colaborador y documentos exigibles (numeral 4.6). */
+/** Plantilla 15 · Ficha del colaborador y documentos exigibles */
 export function ColaboradorPage() {
   const { id = '' } = useParams()
   const navegar = useNavigate()

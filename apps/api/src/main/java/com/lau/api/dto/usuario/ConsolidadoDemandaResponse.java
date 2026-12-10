@@ -6,6 +6,7 @@ import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.AgrupacionSerie;
 import com.lau.api.dominio.enums.pasajeros.FranjaHoraria;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -34,7 +35,10 @@ public record ConsolidadoDemandaResponse(
         List<OrigenDestino> origenDestino,
         List<Franja> porFranjaHoraria,
         List<Hora> porHora,
-        List<Punto> serie) {
+        List<Punto> serie,
+        int conBicicleta,                                  // usuarios que usaron el apoya bicicletas
+        int conDiscapacidad,                               // usuarios con discapacidad (cada uno una vez)
+        Map<TipoDiscapacidad, Integer> porDiscapacidad) {
 
     public record Suspendidos(int viajes, int usuarios) { }
 

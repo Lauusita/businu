@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Anchor, CalendarDays, Filter, Plus, Route, UsersRound } from 'lucide-react'
+import { Accessibility, Anchor, Bike, CalendarDays, Filter, Plus, Route, UsersRound } from 'lucide-react'
 import { Navigate } from 'react-router'
 import { Pagina } from '../../app/layouts/Pagina'
 import { BarrasHorizontales } from '../../components/charts/BarrasHorizontales'
@@ -18,8 +18,8 @@ import { EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { usePermiso } from '../../hooks/usePermiso'
 import { usuariosService } from '../../services/modules/usuarios.service'
 import {
-  AGRUPACION, EMBARCACION, EMBARCADERO, EMBARCADEROS, FRANJA, GRUPO_ETARIO, GRUPO_ETARIO_CORTO, SEXO, opciones,
-  type AgrupacionSerie, type Embarcaciones, type Embarcaderos, type GrupoEtario, type Sexo,
+  AGRUPACION, EMBARCACION, EMBARCADERO, EMBARCADEROS, FRANJA, GRUPO_ETARIO, GRUPO_ETARIO_CORTO, SEXO, TIPO_DISCAPACIDAD, opciones,
+  type AgrupacionSerie, type Embarcaciones, type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
 import { decimal, diaMes, entero, fechaHora, fechaLocal, hoyISO, inicioMes, porcentaje } from '../../utils/formato'
 import { BotonExportar } from '../informes/BotonExportar'
@@ -34,6 +34,7 @@ export function UsuariosPage() {
 }
 
 function Caracterizacion() {
+  const puedeRegistrar = usePermiso('usuarios.registrar')
   const [borrador, setBorrador] = useState<Filtros>({ desde: inicioMes(), hasta: hoyISO(), agrupacion: 'DIA' })
   const [filtros, setFiltros] = useState<Filtros>(borrador)
   const [pagina, setPagina] = useState(0)
@@ -53,7 +54,7 @@ function Caracterizacion() {
       titulo="Caracterización de usuarios"
       migas={[{ etiqueta: 'Usuarios' }, { etiqueta: 'Caracterización' }]}
       descripcion="Comportamiento de la demanda y características generales de uso del servicio."
-      acciones={<><Boton variante="suave" a="/usuarios/registro" icono={<Plus className="size-4" />}>Registrar usuario</Boton><BotonExportar conjunto="PASAJEROS" /></>}
+      acciones={<>{puedeRegistrar && <Boton variante="suave" a="/usuarios/registro" icono={<Plus className="size-4" />}>Registrar usuario</Boton>}<BotonExportar conjunto="PASAJEROS" /></>}
     >
       <Tarjeta>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_0.8fr_auto] items-end">
@@ -78,32 +79,52 @@ function Caracterizacion() {
 
           {c.totalUsuarios === 0 ? <Tarjeta><Vacio titulo="Sin usuarios en el periodo">Ajuste los filtros o registre usuarios en taquilla.</Vacio></Tarjeta> : (
             <>
-              <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo={`Usuarios por ${AGRUPACION[c.agrupacion].toLowerCase()}`} subtitulo={c.agrupacion === 'SEMANA' ? 'Cada punto es la semana que empieza ese lunes' : undefined} />
-                  <GraficoLineas titulo="Usuarios por periodo" etiquetas={c.serie.map((p) => diaMes(`${p.fecha}T12:00:00Z`))} series={[{ nombre: 'Usuarios', valores: c.serie.map((p) => p.usuarios), color: '#0A6EDC' }]} />
-                </Tarjeta>
-                <div className="flex flex-col gap-5">
-                  <Tarjeta>
-                    <EncabezadoTarjeta titulo="Distribución por sexo" />
-                    <Dona titulo="Distribución por sexo" etiquetaTotal="usuarios" partes={(['FEMENINO', 'MASCULINO'] as Sexo[]).map((s, i) => ({ nombre: SEXO[s], valor: c.porSexo[s] ?? 0, color: i ? '#0A6EDC' : '#051469' }))} />
-                  </Tarjeta>
-                  <Tarjeta>
-                    <EncabezadoTarjeta titulo="Por embarcadero de origen" />
-                    <BarrasHorizontales items={EMBARCADEROS.map((e, i) => ({ nombre: EMBARCADERO[e], valor: c.porOrigen[e] ?? 0, color: ['#051469', '#0A6EDC', '#EDC92A'][i] }))} />
-                  </Tarjeta>
-                </div>
+            <div className="grid xl:grid-cols-2 gap-5 items-start">
+              <Tarjeta className='h-full'>
+                <EncabezadoTarjeta titulo={`Usuarios por ${AGRUPACION[c.agrupacion].toLowerCase()}`} subtitulo={c.agrupacion === 'SEMANA' ? 'Cada punto es la semana que empieza ese lunes' : undefined} className='items-center'/>
+                <GraficoLineas titulo="Usuarios por periodo" etiquetas={c.serie.map((p) => diaMes(`${p.fecha}T12:00:00Z`))} series={[{ nombre: 'Usuarios', valores: c.serie.map((p) => p.usuarios), color: '#0A6EDC' }]} />
+              </Tarjeta>
+              <div className="flex flex-col gap-5">
+              <Tarjeta>
+                <EncabezadoTarjeta titulo="Usuarios por hora del día" subtitulo="Horario general 5:00 a. m. – 9:00 p. m." />
+                <GraficoBarras titulo="Usuarios por hora" etiquetas={c.porHora.map((h) => `${h.hora}`)} series={[{ nombre: 'Usuarios', valores: c.porHora.map((h) => h.usuarios), color: '#0A6EDC' }]} />
+              </Tarjeta>
               </div>
-              <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5 items-start">
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo="Usuarios por hora del día" subtitulo="Horario general 5:00 a. m. – 9:00 p. m." />
-                  <GraficoBarras titulo="Usuarios por hora" etiquetas={c.porHora.map((h) => `${h.hora}`)} series={[{ nombre: 'Usuarios', valores: c.porHora.map((h) => h.usuarios), color: '#0A6EDC' }]} />
+            </div>
+              <div className="grid xl:grid-cols-3 gap-5 items-center">
+                <Tarjeta className='h-full'>
+                  <EncabezadoTarjeta titulo="Distribución por sexo" />
+                  <Dona titulo="Distribución por sexo" etiquetaTotal="usuarios" partes={(['FEMENINO', 'MASCULINO'] as Sexo[]).map((s, i) => ({ nombre: SEXO[s], valor: c.porSexo[s] ?? 0, color: i ? '#0A6EDC' : '#051469' }))} />
                 </Tarjeta>
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo="Por franja horaria" />
+                <Tarjeta className='h-full self-center'>
+                  <EncabezadoTarjeta className='items-center' titulo="Por franja horaria" />
                   <BarrasHorizontales items={c.porFranjaHoraria.map((f) => ({ nombre: `${FRANJA[f.franja]} (${f.desde}–${f.hasta})`, valor: f.usuarios, color: '#013996' }))} />
                 </Tarjeta>
+                <Tarjeta className='h-full'>
+                  <EncabezadoTarjeta titulo="Por embarcadero de origen" />
+                  <BarrasHorizontales items={EMBARCADEROS.map((e, i) => ({ nombre: EMBARCADERO[e], valor: c.porOrigen[e] ?? 0, color: ['#051469', '#0A6EDC', '#EDC92A'][i] }))} />
+                </Tarjeta>
               </div>
+              <Tarjeta>
+                <EncabezadoTarjeta titulo="Entrada trasera: bicicletas y accesibilidad" subtitulo="Usuarios que usaron el apoya bicicletas y usuarios con discapacidad en el periodo" />
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-start">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-[12px] bg-fondo px-3.5 py-3">
+                      <div className="flex items-center gap-1.5 text-[12px] text-texto-2"><Bike className="size-4" aria-hidden />Con bicicleta</div>
+                      <div className="font-titulo text-[26px] text-noche">{entero(c.conBicicleta ?? 0)}</div>
+                      <div className="text-[11.5px] text-texto-2">{c.totalUsuarios ? porcentaje(c.conBicicleta ?? 0, c.totalUsuarios) : '—'} del total</div>
+                    </div>
+                    <div className="rounded-[12px] bg-fondo px-3.5 py-3">
+                      <div className="flex items-center gap-1.5 text-[12px] text-texto-2"><Accessibility className="size-4" aria-hidden />Con discapacidad</div>
+                      <div className="font-titulo text-[26px] text-noche">{entero(c.conDiscapacidad ?? 0)}</div>
+                      <div className="text-[11.5px] text-texto-2">{c.totalUsuarios ? porcentaje(c.conDiscapacidad ?? 0, c.totalUsuarios) : '—'} del total</div>
+                    </div>
+                  </div>
+                  {c.conDiscapacidad ? (
+                    <BarrasHorizontales items={(Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[]).map((t) => ({ nombre: TIPO_DISCAPACIDAD[t], valor: c.porDiscapacidad?.[t] ?? 0, color: '#013996' }))} />
+                  ) : <p className="m-0 text-[13px] text-texto-2">No se registraron usuarios con discapacidad en el periodo.</p>}
+                </div>
+              </Tarjeta>
               <div className="grid xl:grid-cols-2 gap-5 items-start">
                 <Tarjeta>
                   <EncabezadoTarjeta titulo="Usuarios por grupo etario" />
@@ -145,13 +166,15 @@ function Caracterizacion() {
             { clave: 'd', titulo: 'Destinos', celda: (u) => Object.entries(u.porDestino ?? {}).filter(([, v]) => v).map(([k, v]) => `${EMBARCADERO[k as Embarcaderos]} (${v})`).join(', ') },
             { clave: 'n', titulo: 'Usuarios', alinear: 'derecha', celda: (u) => <b>{entero(u.usuariosTransportados)}</b> },
             { clave: 's', titulo: 'Sexo', celda: (u) => `M ${u.porSexo?.FEMENINO ?? 0} · H ${u.porSexo?.MASCULINO ?? 0}` },
+            { clave: 'b', titulo: 'Bicicleta', alinear: 'derecha', celda: (u) => entero(u.conBicicleta ?? 0) },
+            { clave: 'x', titulo: 'Discapacidad', alinear: 'derecha', celda: (u) => entero(u.conDiscapacidad ?? 0) },
             { clave: 'r', titulo: 'Registró', celda: (u) => u.registradoPor ?? '—' },
           ]}
           filas={recientes.data?.content}
           clave={(u) => u.id}
           cargando={recientes.isLoading}
           error={recientes.error}
-          minimo={900}
+          minimo={1040}
           pie={recientes.data && <Paginacion pagina={pagina} totalPaginas={recientes.data.page.totalPages} totalElementos={recientes.data.page.totalElements} tamano={8} onCambio={setPagina} />}
         />
       </Tarjeta>

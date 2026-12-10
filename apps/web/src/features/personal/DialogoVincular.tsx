@@ -54,7 +54,7 @@ export function DialogoVincular({ onCerrar }: { onCerrar: () => void }) {
   })
 
   return (
-    <Modal abierto onCerrar={onCerrar} titulo="Vincular colaborador" subtitulo="Equipo mínimo exigido por el anexo técnico (numeral 7.3)." ancho="lg"
+    <Modal abierto onCerrar={onCerrar} titulo="Vincular colaborador" subtitulo="Equipo mínimo exigido por el anexo técnico." ancho="lg"
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={handleSubmit((d) => m.mutate(d))}>Vincular</Boton></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Tipo de identificación" obligatorio error={errors.tipoIdentificacion?.message}>{(p) => <Selector {...p} {...register('tipoIdentificacion')} opciones={opciones(TIPO_IDENTIFICACION)} />}</Campo>

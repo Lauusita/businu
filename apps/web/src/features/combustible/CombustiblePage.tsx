@@ -50,7 +50,7 @@ export function CombustiblePage() {
     <Pagina
       titulo="Historial de combustible"
       migas={[{ etiqueta: 'Combustible' }, { etiqueta: 'Historial' }]}
-      descripcion="Abastecimientos registrados y consumo calculado entre tanques llenos (numeral 4.5)."
+      descripcion="Abastecimientos registrados y consumo calculado entre tanques llenos."
       acciones={<><BotonExportar conjunto="CONSUMO" etiqueta="Exportar consumo" /><BotonExportar conjunto="COMBUSTIBLE" /><Boton a="/combustible/nuevo" icono={<Plus className="size-4" />}>Registrar abastecimiento</Boton></>}
     >
       {emb.isLoading ? <Cargando /> : emb.error ? <Tarjeta><ErrorCarga error={emb.error} /></Tarjeta> : (

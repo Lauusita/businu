@@ -148,7 +148,7 @@ export function FormularioRegistroInfra({ tipoFijo, embarcaderoFijo, ayudaFija, 
       <Campo etiqueta="Acciones realizadas" opcional>
         {(p) => <AreaTexto {...p} maxLength={2000} value={acciones} onChange={(ev) => setAcciones(ev.target.value)} />}
       </Campo>
-      <Interruptor activo={externa} onCambio={setExterna} etiqueta="Requiere intervención de otra entidad" descripcion="Las intervenciones que no corresponden al operador se registran y se comunican al supervisor del contrato (numeral 4.4)" />
+      <Interruptor activo={externa} onCambio={setExterna} etiqueta="Requiere intervención de otra entidad" descripcion="Las intervenciones que no corresponden al operador se registran y se comunican al supervisor del contrato" />
       {externa && (
         <Campo etiqueta="Entidad competente" obligatorio error={e('entidad')}>
           {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(ENTIDAD_COMPETENTE).filter((o) => o.valor !== 'NO_APLICA')} value={entidad} onChange={(ev) => setEntidad(ev.target.value as EntidadCompetente)} />}
@@ -159,7 +159,7 @@ export function FormularioRegistroInfra({ tipoFijo, embarcaderoFijo, ayudaFija, 
         <CargaArchivos key={version} carpeta="infraestructura" onCambio={setEvidencias} titulo="Adjunta fotografías o documentos" />
       </div>
       {(estado === 'FUERA_DE_SERVICIO' || severidad === 'ALTA' || severidad === 'CRITICA') && (
-        <Alerta tono="dorado">Si la condición afecta la navegación segura, comuníquela al supervisor del contrato (numeral 4.4).</Alerta>
+        <Alerta tono="dorado">Si la condición afecta la navegación segura, comuníquela al supervisor del contrato.</Alerta>
       )}
       <ErrorFormulario error={m.error} />
       <Boton variante="primario" className="w-full sm:w-auto sm:self-end" icono={<Check className="size-4" />} cargando={m.isPending}

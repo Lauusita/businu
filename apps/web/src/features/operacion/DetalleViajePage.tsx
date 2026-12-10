@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
-  Anchor, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
+  Anchor, ArrowDownToLine, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
   TriangleAlert, UserMinus, UserPlus, UsersRound,
 } from 'lucide-react'
 import { useParams } from 'react-router'
@@ -23,13 +23,16 @@ import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse } from '../../types/api'
 import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, nombreEmbarcadero,
-  type Embarcaderos, type GrupoEtario, type Sexo,
+  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
+  type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
-import { codigoCorto, decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
+import { decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
 import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } from './AccionesViaje'
+import { DialogoDesembarque } from './Desembarque'
+import { DialogoEmbarque } from './DialogoEmbarque'
+import { paradasIntermedias } from './desembarque-utils'
 
 const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string }[] = [
   { clave: 'aceiteMotor', etiqueta: 'Aceite de motor' },
@@ -41,12 +44,14 @@ const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string 
   { clave: 'radioComunicacion', etiqueta: 'Radio de comunicación' },
 ]
 
-type Dialogo = 'finalizar' | 'suspender' | 'parada' | 'actualizar' | 'tripulante' | null
+type Dialogo = 'finalizar' | 'suspender' | 'parada' | 'actualizar' | 'tripulante' | 'desembarque' | 'embarque' | null
 
 /** Plantilla 05 · Detalle de viaje (GET /operaciones/{id}) y sus acciones mientras está en curso. */
 export function DetalleViajePage() {
   const { id = '' } = useParams()
   const puedeEditar = usePermiso('viajes.registrar')
+  const puedeDesembarcar = usePermiso('viajes.desembarcar')
+  const puedeEmbarcar = usePermiso('viajes.embarcar')
   const [dialogo, setDialogo] = useState<Dialogo>(null)
   const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id) })
   const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id) })
@@ -54,9 +59,12 @@ export function DetalleViajePage() {
   if (q.isLoading) return <Pagina titulo="Bitácora de viaje"><Cargando alto={320} /></Pagina>
   if (q.error || !q.data) return <Pagina titulo="Bitácora de viaje"><Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta></Pagina>
   const op = q.data
-  const codigo = codigoCorto('V', op.id)
+  const codigo = op.codigo
   const enCurso = op.estado === 'EN_CURSO'
   const editable = enCurso && puedeEditar
+  const desembarcable = enCurso && puedeDesembarcar && paradasIntermedias(op).length > 0
+  // Se embarca en el origen y en cualquier parada intermedia, así que no depende de que haya paradas
+  const embarcable = enCurso && puedeEmbarcar
   const cerrar = () => setDialogo(null)
   const novedadesTexto = textoReal(op.novedades)
   const observaciones = textoReal(op.observaciones)
@@ -74,6 +82,8 @@ export function DetalleViajePage() {
       acciones={
         <>
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>
+          {desembarcable && <Boton variante="suave" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>}
+          {embarcable && <Boton variante="suave" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Embarcar</Boton>}
           {editable && (
             <>
               <Boton variante="suave" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>
@@ -202,6 +212,7 @@ export function DetalleViajePage() {
             )}
           </Tarjeta>
 
+          {/* <OcupacionViaje op={op} onDesembarcar={desembarcable ? () => setDialogo('desembarque') : undefined} /> */}
           <PasajerosRegistrados cargando={pasajeros.isLoading} error={pasajeros.error} datos={pasajeros.data} />
         </div>
 
@@ -234,11 +245,13 @@ export function DetalleViajePage() {
               <p className="m-0 text-[13px] text-texto-2">Sin cargue de combustible asociado a esta operación.</p>
             )}
           </Tarjeta>
-          <Comunicaciones referenciaTipo="OPERACION" referenciaId={op.id} asuntoSugerido={`Novedad en el viaje ${codigo} · ${EMBARCACION[op.embarcacion.nombre]}`} />
+          <Comunicaciones referenciaTipo="OPERACION" referenciaId={op.id} />
           <Trazabilidad tipo="OPERACION" id={op.id} />
         </div>
       </div>
 
+      {desembarcable && <DialogoDesembarque op={op} abierto={dialogo === 'desembarque'} onCerrar={cerrar} />}
+      {embarcable && <DialogoEmbarque op={op} abierto={dialogo === 'embarque'} onCerrar={cerrar} />}
       {editable && (
         <>
           <DialogoFinalizar op={op} abierto={dialogo === 'finalizar'} onCerrar={cerrar} />
@@ -329,13 +342,13 @@ function DialogoTripulante({ op, onCerrar }: { op: OperacionResponse; onCerrar: 
 function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; error: unknown; datos?: Awaited<ReturnType<typeof usuariosService.porOperacion>> }) {
   return (
     <Tarjeta sinRelleno>
-      <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Usuarios registrados en taquilla" icono={<UsersRound />} subtitulo="Abordajes de este viaje (numeral 4.2)" /></div>
+      <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Usuarios registrados en taquilla" icono={<UsersRound />} subtitulo="Abordajes de este viaje" /></div>
       {cargando ? <Cargando alto={80} /> : error ? <ErrorCarga error={error} /> : !datos?.length ? (
         <p className="m-0 px-5 pb-5 text-[13px] text-texto-2">Aún no hay usuarios registrados para este viaje.</p>
       ) : (
         <div className="overflow-x-auto px-5 pb-5">
-          <table className="tabla min-w-[640px] border border-borde">
-            <thead><tr><th>Hora</th><th>Abordaje</th><th className="text-right">Usuarios</th><th>Por sexo</th><th>Por destino</th><th>Registró</th></tr></thead>
+          <table className="tabla min-w-[780px] border border-borde">
+            <thead><tr><th>Hora</th><th>Abordaje</th><th className="text-right">Usuarios</th><th>Por sexo</th><th>Por destino</th><th className="text-right">Bicicleta</th><th className="text-right">Discapacidad</th><th>Registró</th></tr></thead>
             <tbody>
               {datos.map((u) => (
                 <tr key={u.id}>
@@ -344,6 +357,8 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
                   <td className="text-right font-bold">{entero(u.usuariosTransportados)}</td>
                   <td>{Object.entries(u.porSexo ?? {}).map(([k, v]) => `${SEXO[k as Sexo]}: ${v}`).join(' · ')}</td>
                   <td>{Object.entries(u.porDestino ?? {}).filter(([, v]) => v).map(([k, v]) => `${EMBARCADERO[k as Embarcaderos]}: ${v}`).join(' · ')}</td>
+                  <td className="text-right">{entero(u.conBicicleta ?? 0)}</td>
+                  <td className="text-right" title={Object.entries(u.porDiscapacidad ?? {}).map(([k, v]) => `${TIPO_DISCAPACIDAD[k as TipoDiscapacidad]}: ${v}`).join(' · ')}>{entero(u.conDiscapacidad ?? 0)}</td>
                   <td>{u.registradoPor ?? '—'}</td>
                 </tr>
               ))}
@@ -352,6 +367,12 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
           <p className="m-0 mt-2 text-[12px] text-texto-2">
             Grupos etarios: {(['PRIMERA_INFANCIA', 'INFANCIA', 'ADOLESCENCIA', 'JUVENTUD', 'ADULTEZ', 'PERSONA_MAYOR'] as GrupoEtario[])
               .map((g) => `${GRUPO_ETARIO_CORTO[g]}: ${datos.reduce((s, u) => s + (u.porGrupoEtario?.[g] ?? 0), 0)}`).join(' · ')}
+          </p>
+          <p className="m-0 mt-1 text-[12px] text-texto-2">
+            Entrada trasera: {entero(datos.reduce((s, u) => s + (u.conBicicleta ?? 0), 0))} con bicicleta · {entero(datos.reduce((s, u) => s + (u.conDiscapacidad ?? 0), 0))} con discapacidad
+            {(Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[])
+              .map((t) => [t, datos.reduce((s, u) => s + (u.porDiscapacidad?.[t] ?? 0), 0)] as const)
+              .filter(([, v]) => v).map(([t, v]) => ` · ${TIPO_DISCAPACIDAD[t]}: ${v}`).join('')}
           </p>
         </div>
       )}

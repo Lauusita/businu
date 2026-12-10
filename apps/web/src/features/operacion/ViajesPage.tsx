@@ -16,7 +16,7 @@ import type { FiltroOperaciones, OperacionResumen } from '../../types/api'
 import {
   EMBARCACION, EMBARCADERO, nombreEmbarcadero, opciones, type Embarcaciones, type Embarcaderos, type EstadoOperacion,
 } from '../../types/enums'
-import { codigoCorto, entero, fecha, hora } from '../../utils/formato'
+import { entero, fecha, hora } from '../../utils/formato'
 import { BotonExportar } from '../informes/BotonExportar'
 
 const TAMANO = 10
@@ -64,7 +64,7 @@ export function ViajesPage() {
   })
 
   const columnas: Columna<OperacionResumen>[] = [
-    { clave: 'id', titulo: 'Viaje', celda: (o) => <span className="font-bold text-azul">{codigoCorto('V', o.id)}</span> },
+    { clave: 'id', titulo: 'Viaje', celda: (o) => <span className="font-bold text-azul">{o.codigo}</span> },
     { clave: 'fecha', titulo: 'Fecha', celda: (o) => fecha(o.fechaHoraInicio) },
     { clave: 'emb', titulo: 'Embarcación', celda: (o) => <span className="inline-flex items-center gap-1.5 font-bold"><Ship className="size-4 text-azul" aria-hidden />{EMBARCACION[o.embarcacion]}</span> },
     { clave: 'origen', titulo: 'Origen', celda: (o) => nombreEmbarcadero(o.embarcaderoOrigen) },
@@ -81,7 +81,7 @@ export function ViajesPage() {
     <Pagina
       titulo="Viajes"
       migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes' }]}
-      descripcion="Bitácoras de viaje registradas durante la operación piloto (numeral 4.1 del anexo técnico)."
+      descripcion="Bitácoras de viaje registradas durante la operación."
       acciones={
         <>
           <BotonExportar conjunto="VIAJES" />

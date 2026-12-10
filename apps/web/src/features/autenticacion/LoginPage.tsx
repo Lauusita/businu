@@ -49,7 +49,7 @@ export function LoginPage() {
       {motivoCierre && <Alerta tono="aviso">{motivoCierre}</Alerta>}
       <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
         <Campo etiqueta="Número de identificación" obligatorio error={errors.numeroIdentificacion?.message}>
-          {(p) => <Entrada {...p} {...register('numeroIdentificacion')} icono={<IdCard />} placeholder="Ej.: 1067900001" autoComplete="username" inputMode="text" />}
+          {(p) => <Entrada {...p} {...register('numeroIdentificacion')} icono={<IdCard />} placeholder="Ej.: 123456789" autoComplete="username" inputMode="text" />}
         </Campo>
         <Campo etiqueta="Contraseña" obligatorio error={errors.contrasena?.message}>
           {(p) => (

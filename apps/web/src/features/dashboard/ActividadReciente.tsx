@@ -5,7 +5,7 @@ import { Cargando, ErrorCarga, Vacio } from '../../components/feedback/Estados'
 import { EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { viajesService } from '../../services/modules/viajes.service'
 import { EMBARCACION, ESTADO_OPERACION, nombreEmbarcadero } from '../../types/enums'
-import { codigoCorto, entero, fechaHora } from '../../utils/formato'
+import { entero, fechaHora } from '../../utils/formato'
 
 /** «Actividad operativa reciente»: los últimos viajes registrados. */
 export function ActividadReciente() {
@@ -26,7 +26,7 @@ export function ActividadReciente() {
                   </div>
                   <div className="pb-4 min-w-0">
                     <Link to={`/viajes/${o.id}`} className="font-bold text-[13.5px] text-negro no-underline hover:text-azul">
-                      Viaje {codigoCorto('V', o.id)} · {ESTADO_OPERACION[o.estado].toLowerCase()}
+                      Viaje {o.codigo} · {ESTADO_OPERACION[o.estado].toLowerCase()}
                     </Link>
                     <div className="text-[12.5px] text-texto-2">
                       {EMBARCACION[o.embarcacion]} · {nombreEmbarcadero(o.embarcaderoOrigen)} a {nombreEmbarcadero(o.embarcaderoDestino)} · {entero(o.totalUsuariosTransportados)} pasajeros

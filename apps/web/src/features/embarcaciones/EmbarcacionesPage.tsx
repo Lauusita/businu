@@ -60,6 +60,7 @@ function TarjetaEmbarcacion({ e }: { e: EmbarcacionResponse }) {
       </div>
       <div className="grid grid-cols-2 gap-x-5 gap-y-3 rounded-[14px] bg-fondo p-4">
         <Dato etiqueta="Capacidad">{e.capacidadPasajeros} pasajeros</Dato>
+        <Dato etiqueta="Apoya bicicletas">{e.capacidadBicicletas} puestos</Dato>
         <Dato etiqueta="Estado operativo"><span className={e.estado === 'OPERATIVA' ? 'text-exito' : 'text-advertencia'}>{ESTADO_EMBARCACION[e.estado]}</span></Dato>
         <Dato etiqueta="Motores">{e.motores.length ? e.motores.map((m) => `${m.marca} ${m.potenciaHp} HP`).join(' · ') : 'Sin registrar'}</Dato>
         <Dato etiqueta="Intervenciones">{hv.data ? entero(hv.data.totalIntervenciones) : '…'}</Dato>
@@ -107,7 +108,7 @@ function ComparativoMes({ embarcaciones }: { embarcaciones: EmbarcacionResponse[
     <Tarjeta>
       <EncabezadoTarjeta titulo="Comparativo del mes" subtitulo={`${mesLargo(mesActual())} · viajes por semana`}
         acciones={<Leyenda items={embarcaciones.map((e) => ({ nombre: EMBARCACION[e.nombre], color: COLOR[e.nombre] }))} />} />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] items-start">
+      <div className="grid gap-5  items-start">
         {esSupervisor ? (
           consolidados.some((c) => c.isLoading) ? <Cargando /> : error ? <ErrorCarga error={error} /> : !semanas.length ? (
             <Vacio titulo="Sin viajes este mes" />

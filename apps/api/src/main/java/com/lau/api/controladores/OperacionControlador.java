@@ -94,4 +94,18 @@ public class OperacionControlador {
                                                 @AuthenticationPrincipal PersonalAuth auth) {
         return servicio.eliminarTripulante(id, personalId, auth.id());
     }
+
+    /** Pasajeros que bajan en una parada intermedia (libera cupo para los que suben ahí). */
+    @PostMapping("/{id}/desembarques")
+    public OperacionResponse registrarDesembarque(@PathVariable UUID id, @Valid @RequestBody DesembarqueRequest request,
+                                                  @AuthenticationPrincipal PersonalAuth auth) {
+        return servicio.registrarDesembarque(id, request, auth.id());
+    }
+
+    /** Corrige un desembarque mal registrado mientras el viaje está en curso. */
+    @DeleteMapping("/{id}/desembarques/{desembarqueId}")
+    public OperacionResponse eliminarDesembarque(@PathVariable UUID id, @PathVariable UUID desembarqueId,
+                                                 @AuthenticationPrincipal PersonalAuth auth) {
+        return servicio.eliminarDesembarque(id, desembarqueId, auth.id());
+    }
 }

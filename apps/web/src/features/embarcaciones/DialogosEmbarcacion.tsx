@@ -29,6 +29,7 @@ export function DialogoSuspenderEmbarcacion({ embarcacionId, nombre, onCerrar }:
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['suspensiones', embarcacionId] })
       queryClient.invalidateQueries({ queryKey: ['embarcaciones'] })
+      queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] })
       avisar(`${nombre} quedó suspendida.`)
       onCerrar()
     },
@@ -64,6 +65,7 @@ export function DialogoLevantarSuspension({ suspension, onCerrar }: { suspension
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['suspensiones', suspension.embarcacionId] })
       queryClient.invalidateQueries({ queryKey: ['embarcaciones'] })
+      queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] })
       avisar('Suspensión levantada: la embarcación puede volver a operar.')
       onCerrar()
     },

@@ -12,11 +12,13 @@ import { Insignia } from '../../components/ui/Insignia'
 import { EstadoActivoInsignia, SeguimientoInsignia, SeveridadInsignia } from '../../components/ui/InsigniasEstado'
 import { Modal } from '../../components/ui/Modal'
 import { Dato } from '../../components/ui/Tarjeta'
+import { usePermiso } from '../../hooks/usePermiso'
 import { infraestructuraService } from '../../services/modules/infraestructura.service'
+import { FormularioComunicar, ListaComunicaciones } from '../compartido/Comunicaciones'
 import type { FiltroRegistrosInfra, RegistroInfraResponse } from '../../types/api'
 import {
-  ASPECTO_AFECTADO, COMPONENTE, EMBARCADERO, ENTIDAD_COMPETENTE, MEDIO_COMUNICACION, TIPO_REGISTRO_INFRA, opciones,
-  type MedioComunicacion,
+  ASPECTO_AFECTADO, COMPONENTE, EMBARCADERO, ENTIDAD_COMPETENTE, ESTADO_ACTIVO, MEDIO_COMUNICACION, TIPO_REGISTRO_INFRA, opciones,
+  type EstadoActivo, type MedioComunicacion,
 } from '../../types/enums'
 import { ahoraLocal, bytes, fecha, fechaHora, instanteSiCambio } from '../../utils/formato'
 
@@ -59,34 +61,35 @@ export function TablaRegistrosInfra({ filtro = {}, tamano = 8, minimo = 860 }: {
 export function DetalleRegistro({ registro, onCerrar }: { registro: RegistroInfraResponse; onCerrar: () => void }) {
   const queryClient = useQueryClient()
   const { avisar } = useAvisos()
-  const [r, setR] = useState(registro)
+  const puedeComunicar = usePermiso('infraestructura.comunicar')
+  const puedeCerrar = usePermiso('infraestructura.cerrar')
+  const r = registro
   const [accion, setAccion] = useState<'comunicar' | 'cerrar' | null>(null)
-  const [medio, setMedio] = useState<MedioComunicacion | ''>('')
-  const [referencia, setReferencia] = useState('')
   const [observacion, setObservacion] = useState('')
+  const [estadoAlCierre, setEstadoAlCierre] = useState<EstadoActivo | ''>('')
   const [inicial] = useState(ahoraLocal)
   const [fechaAccion, setFechaAccion] = useState(inicial)
-  const listo = (x: RegistroInfraResponse, msg: string) => {
-    setR(x)
-    setAccion(null)
-    queryClient.invalidateQueries({ queryKey: ['infraestructura'] })
-    avisar(msg)
-  }
-  const comunicar = useMutation({
-    mutationFn: () => infraestructuraService.comunicar(r.id, { medio: medio as MedioComunicacion, referencia: referencia.trim() || null, fecha: instanteSiCambio(fechaAccion, inicial) }),
-    onSuccess: (x) => listo(x, 'Comunicación al supervisor registrada.'),
-  })
   const cerrar = useMutation({
-    mutationFn: () => infraestructuraService.cerrar(r.id, { observacion: observacion.trim(), fecha: instanteSiCambio(fechaAccion, inicial) }),
-    onSuccess: (x) => listo(x, 'Registro cerrado.'),
+    mutationFn: () => infraestructuraService.cerrar(r.id, { observacion: observacion.trim(), estadoAlCierre: estadoAlCierre as EstadoActivo, fecha: instanteSiCambio(fechaAccion, inicial) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['infraestructura'] })
+      avisar('Registro cerrado.', 'exito')
+      onCerrar()
+    },
   })
+  const esperaComunicacion = r.requiereIntervencionExterna && r.estado === 'ABIERTO'
+  const botones = r.estado !== 'CERRADO' && !accion && (puedeComunicar || puedeCerrar)
   return (
     <Modal abierto onCerrar={onCerrar} ancho="lg" titulo={`${TIPO_REGISTRO_INFRA[r.tipo]} · ${r.embarcadero ? EMBARCADERO[r.embarcadero] : r.ayuda?.codigo}`} subtitulo={fechaHora(r.fechaHora)}
-      pie={r.estado !== 'CERRADO' && !accion ? (
-        <>
-          {r.estado === 'ABIERTO' && <Boton variante="secundario" icono={<Megaphone className="size-4" />} onClick={() => setAccion('comunicar')}>Comunicar al supervisor</Boton>}
-          <Boton variante="institucional" onClick={() => setAccion('cerrar')}>Cerrar registro</Boton>
-        </>
+      pie={botones ? (
+        <div className="flex w-full flex-col-reverse sm:flex-row sm:justify-end gap-2 [&>button]:w-full sm:[&>button]:w-auto">
+          {puedeComunicar && (
+            <Boton variante={esperaComunicacion ? 'institucional' : 'secundario'} icono={<Megaphone className="size-4" />} onClick={() => setAccion('comunicar')}>
+              {r.estado === 'COMUNICADO' ? 'Volver a comunicar' : 'Comunicar al supervisor'}
+            </Boton>
+          )}
+          {puedeCerrar && !esperaComunicacion && <Boton variante="institucional" onClick={() => setAccion('cerrar')}>Cerrar registro</Boton>}
+        </div>
       ) : undefined}>
       <div className="flex flex-wrap gap-2">
         <EstadoActivoInsignia estado={r.estadoObservado} /><SeveridadInsignia severidad={r.severidad} /><SeguimientoInsignia estado={r.estado} />
@@ -100,8 +103,9 @@ export function DetalleRegistro({ registro, onCerrar }: { registro: RegistroInfr
       </div>
       <Dato etiqueta="Descripción"><span className="font-normal">{r.descripcion}</span></Dato>
       {r.accionesRealizadas && <Dato etiqueta="Acciones realizadas"><span className="font-normal">{r.accionesRealizadas}</span></Dato>}
-      {r.comunicacion && <Alerta tono="info" titulo="Comunicado al supervisor">{MEDIO_COMUNICACION[r.comunicacion.medio]} · {fechaHora(r.comunicacion.fecha)}{r.comunicacion.referencia && ` · ${r.comunicacion.referencia}`}{r.comunicacion.comunicadoPor && ` · ${r.comunicacion.comunicadoPor}`}</Alerta>}
-      {r.cierre && <Alerta tono="exito" titulo="Registro cerrado">{r.cierre.observacion} · {fechaHora(r.cierre.fecha)}{r.cierre.cerradoPor && ` · ${r.cierre.cerradoPor}`}</Alerta>}
+      {esperaComunicacion && puedeCerrar && !accion && <Alerta tono="aviso" titulo="Pendiente de comunicar">Requiere intervención externa: para cerrarlo, primero debe enviarse el correo al supervisor del contrato.</Alerta>}
+      {r.comunicacion && <Alerta tono="info" titulo="Comunicado al supervisor">{MEDIO_COMUNICACION[r.comunicacion.medio as MedioComunicacion] ?? r.comunicacion.medio} · {fechaHora(r.comunicacion.fecha)}{r.comunicacion.referencia && ` · ${r.comunicacion.referencia}`}{r.comunicacion.comunicadoPor && ` · ${r.comunicacion.comunicadoPor}`}</Alerta>}
+      {r.cierre && <Alerta tono="exito" titulo="Registro cerrado">{r.cierre.estadoAlCierre && <><b>Queda {ESTADO_ACTIVO[r.cierre.estadoAlCierre].toLowerCase()}</b> · </>}{r.cierre.observacion} · {fechaHora(r.cierre.fecha)}{r.cierre.cerradoPor && ` · ${r.cierre.cerradoPor}`}</Alerta>}
       {!!r.evidencias?.length && (
         <div className="flex flex-col gap-2">
           <span className="etiqueta">Evidencias ({r.evidencias.length})</span>
@@ -115,23 +119,29 @@ export function DetalleRegistro({ registro, onCerrar }: { registro: RegistroInfr
           <p className="m-0 text-[12px] text-texto-2">El backend aún no expone la descarga de evidencias de infraestructura.</p>
         </div>
       )}
+      <div className="flex flex-col gap-2">
+        <span className="etiqueta">Correos al supervisor</span>
+        <ListaComunicaciones referenciaTipo="INFRAESTRUCTURA" referenciaId={r.id} vacio="Aún no se ha enviado ningún correo." />
+      </div>
       {accion === 'comunicar' && (
-        <div className="rounded-[14px] border border-borde p-4 flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Campo etiqueta="Medio" obligatorio>{(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(MEDIO_COMUNICACION)} value={medio} onChange={(e) => setMedio(e.target.value as MedioComunicacion)} />}</Campo>
-            <Campo etiqueta="Referencia" opcional>{(p) => <Entrada {...p} maxLength={200} value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="N.° de oficio, asunto…" />}</Campo>
-            <Campo etiqueta="Fecha">{(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaAccion} onChange={(e) => setFechaAccion(e.target.value)} />}</Campo>
-          </div>
-          <ErrorFormulario error={comunicar.error} />
-          <div className="flex justify-end gap-2"><Boton variante="fantasma" onClick={() => setAccion(null)}>Cancelar</Boton><Boton disabled={!medio} cargando={comunicar.isPending} onClick={() => comunicar.mutate()}>Registrar comunicación</Boton></div>
+        <div className="rounded-[14px] border border-borde p-4">
+          <FormularioComunicar enLinea referenciaTipo="INFRAESTRUCTURA" referenciaId={r.id}
+            onCancelar={() => setAccion(null)}
+            onEnviado={() => { avisar('Correo enviado: la novedad quedó comunicada.', 'exito'); onCerrar() }} />
         </div>
       )}
       {accion === 'cerrar' && (
         <div className="rounded-[14px] border border-borde p-4 flex flex-col gap-3">
+          <Campo etiqueta="¿En qué estado queda?" obligatorio ayuda="Actualiza el estado del componente en el tablero">
+            {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(ESTADO_ACTIVO)} value={estadoAlCierre} onChange={(e) => setEstadoAlCierre(e.target.value as EstadoActivo)} />}
+          </Campo>
           <Campo etiqueta="Observación de cierre" obligatorio>{(p) => <AreaTexto {...p} maxLength={2000} value={observacion} onChange={(e) => setObservacion(e.target.value)} />}</Campo>
           <Campo etiqueta="Fecha">{(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaAccion} onChange={(e) => setFechaAccion(e.target.value)} />}</Campo>
           <ErrorFormulario error={cerrar.error} />
-          <div className="flex justify-end gap-2"><Boton variante="fantasma" onClick={() => setAccion(null)}>Cancelar</Boton><Boton variante="institucional" disabled={!observacion.trim()} cargando={cerrar.isPending} onClick={() => cerrar.mutate()}>Cerrar registro</Boton></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 [&>button]:w-full sm:[&>button]:w-auto">
+            <Boton variante="fantasma" onClick={() => setAccion(null)}>Cancelar</Boton>
+            <Boton variante="institucional" disabled={!observacion.trim() || !estadoAlCierre} cargando={cerrar.isPending} onClick={() => cerrar.mutate()}>Cerrar registro</Boton>
+          </div>
         </div>
       )}
     </Modal>

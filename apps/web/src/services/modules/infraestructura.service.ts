@@ -3,7 +3,7 @@ import type {
   AyudaResumen, CrearAyudaRequest, CrearRegistroInfraRequest, EstadoInfraestructura, FiltroRegistrosInfra, Pagina,
   ParametrosPagina, RegistroInfraResponse,
 } from '../../types/api'
-import type { MedioComunicacion } from '../../types/enums'
+import type { EstadoActivo } from '../../types/enums'
 
 /** Embarcaderos y ayudas a la navegación (numeral 4.4). */
 export const infraestructuraService = {
@@ -17,8 +17,7 @@ export const infraestructuraService = {
   registro: (id: string) => api.get<RegistroInfraResponse>(`/infraestructura/registros/${id}`),
   registrar: (d: CrearRegistroInfraRequest) => api.post<RegistroInfraResponse>('/infraestructura/registros', d),
   pendientesDeComunicar: () => api.get<RegistroInfraResponse[]>('/infraestructura/registros/pendientes-comunicar'),
-  comunicar: (id: string, d: { medio: MedioComunicacion; referencia?: string | null; fecha?: string | null }) =>
-    api.post<RegistroInfraResponse>(`/infraestructura/registros/${id}/comunicar`, d),
-  cerrar: (id: string, d: { observacion: string; fecha?: string | null }) =>
+  /** Solo el supervisor. estadoAlCierre: cómo queda el componente (lo usa el tablero). */
+  cerrar: (id: string, d: { observacion: string; estadoAlCierre: EstadoActivo; fecha?: string | null }) =>
     api.post<RegistroInfraResponse>(`/infraestructura/registros/${id}/cerrar`, d),
 }

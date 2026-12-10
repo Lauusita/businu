@@ -172,7 +172,9 @@ public class InformeMensualServicio {
 
     private List<EstadoEmbarcacion> embarcaciones(MapSqlParameterSource p) {
         return jdbc.query("""
-                SELECT e.nombre AS n, e.estado AS est,
+                SELECT e.nombre AS n,
+                       CASE WHEN EXISTS (SELECT 1 FROM suspensiones_embarcacion s WHERE s.embarcacion_id = e.id AND s.fecha_fin IS NULL)
+                            THEN 'FUERA_DE_SERVICIO' ELSE 'OPERATIVA' END AS est,
                        EXISTS (SELECT 1 FROM suspensiones_embarcacion s WHERE s.embarcacion_id = e.id AND s.fecha_fin IS NULL) AS susp,
                        (SELECT count(*) FROM operaciones o WHERE o.embarcacion_id = e.id
                           AND o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta) AS viajes,

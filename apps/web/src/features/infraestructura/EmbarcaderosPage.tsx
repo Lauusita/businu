@@ -47,7 +47,7 @@ export function EmbarcaderosPage() {
     >
       {!!pendientes.data?.length && (
         <Alerta tono="error" titulo={`${pendientes.data.length} registro(s) sin comunicar al supervisor del contrato`}>
-          Las novedades que afectan la operación deben comunicarse oportunamente (numeral 4.4). Ábralas en la tabla de registros para comunicarlas.
+          Las novedades que afectan la operación deben comunicarse oportunamente. Ábralas en la tabla de registros para comunicarlas.
         </Alerta>
       )}
       <Tarjeta>
@@ -101,7 +101,7 @@ export function EmbarcaderosPage() {
         <TablaRegistrosInfra />
       </Tarjeta>
 
-      <Modal abierto={registrar !== null} onCerrar={() => setRegistrar(null)} titulo="Registrar revisión o novedad" subtitulo="Embarcaderos y ayudas a la navegación (numeral 4.4)" ancho="lg">
+      <Modal abierto={registrar !== null} onCerrar={() => setRegistrar(null)} titulo="Registrar revisión o novedad" subtitulo="Embarcaderos y ayudas a la navegación" ancho="lg">
         {registrar !== null && (
           <FormularioRegistroInfra key={registrar} embarcaderoFijo={registrar === 'nuevo' ? undefined : registrar} onGuardado={() => setRegistrar(null)} />
         )}

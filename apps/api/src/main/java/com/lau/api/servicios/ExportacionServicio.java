@@ -4,6 +4,7 @@ import com.lau.api.config.HorarioOperacion;
 import com.lau.api.dominio.enums.ConjuntoExportacion;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dto.combustible.ConsumoPeriodoResponse;
 import com.lau.api.dto.exportacion.Tabla;
 import com.lau.api.repositorio.EmbarcacionRepositorio;
@@ -131,7 +132,8 @@ public class ExportacionServicio {
 
 
     static final String VIAJES = """
-            SELECT to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
+            SELECT left(e.nombre, 1) || '-' || to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'DDMM-HH24MI') AS "Viaje",
+                   to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
                    e.nombre AS "Embarcación", o.embarcadero_origen AS "Origen", o.embarcadero_destino AS "Destino",
                    to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'HH24:MI') AS "Zarpe",
                    to_char(o.fecha_hora_fin AT TIME ZONE :zona, 'HH24:MI') AS "Llegada o suspensión",
@@ -161,6 +163,10 @@ public class ExportacionServicio {
                 .map(g -> "coalesce((SELECT g.cantidad FROM usuarios_grupo_etario g WHERE g.usuario_id = u.id AND g.grupo_etario = '"
                         + g.name() + "'), 0) AS \"" + g.name() + "\"")
                 .collect(Collectors.joining(",\n"));
+        String discapacidades = Arrays.stream(TipoDiscapacidad.values())
+                .map(t -> "coalesce((SELECT x.cantidad FROM usuarios_discapacidad x WHERE x.usuario_id = u.id AND x.tipo_discapacidad = '"
+                        + t.name() + "'), 0) AS \"Discapacidad: " + t.getDescripcion() + "\"")
+                .collect(Collectors.joining(",\n"));
         String destinos = Arrays.stream(Embarcaderos.values())
                 .map(d -> "coalesce((SELECT d.cantidad FROM usuarios_destino d WHERE d.usuario_id = u.id AND d.embarcadero_destino = '"
                         + d.name() + "'), 0) AS \"Destino " + d.getDescripcion() + "\"")
@@ -168,11 +174,15 @@ public class ExportacionServicio {
         return """
                 SELECT to_char(u.fecha_hora AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
                        to_char(u.fecha_hora AT TIME ZONE :zona, 'HH24:MI') AS "Hora",
+                       left(e.nombre, 1) || '-' || to_char(o.fecha_hora_inicio AT TIME ZONE :zona, 'DDMM-HH24MI') AS "Viaje",
                        e.nombre AS "Embarcación", o.estado AS "Estado del viaje",
                        u.embarcadero_abordaje AS "Embarcadero de abordaje", u.usuarios_transportados AS "Usuarios",
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'FEMENINO'), 0) AS "Mujeres",
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'MASCULINO'), 0) AS "Hombres",
                 """ + grupos + ",\n" + destinos + """
+                ,
+                       u.con_bicicleta AS "Con bicicleta",
+                """ + discapacidades + """
                 ,
                        rp.nombres || ' ' || rp.apellidos AS "Registrado por", o.id AS "Id del viaje", u.id AS "Id del registro"
                 FROM usuarios u

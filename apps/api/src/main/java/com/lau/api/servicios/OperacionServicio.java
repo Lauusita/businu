@@ -201,6 +201,40 @@ public class OperacionServicio {
         return mapper.toResponse(op);
     }
 
+    // ---------------------------------------------------------------- Desembarques
+
+    /**
+     * Pasajeros que bajan en una parada intermedia. Lo registran quienes registran abordajes (taquillero,
+     * supervisor) y los operadores de la tripulación, que ven bajar a los pasajeros.
+     */
+    @Transactional
+    public OperacionResponse registrarDesembarque(UUID id, DesembarqueRequest r, UUID usuarioId) {
+        Operacion op = buscar(id);
+        Personal quien = exigirRegistradorDePasajeros(op, usuarioId);
+        Instant momento = ahoraSiNulo(r.fechaHora());
+        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "hora del desembarque");
+        op.registrarDesembarque(r.embarcadero(), r.cantidad(), r.conBicicleta() == null ? 0 : r.conBicicleta(),
+                momento, quien);
+        return mapper.toResponse(op);
+    }
+
+    @Transactional
+    public OperacionResponse eliminarDesembarque(UUID id, UUID desembarqueId, UUID usuarioId) {
+        Operacion op = buscar(id);
+        exigirRegistradorDePasajeros(op, usuarioId);
+        op.eliminarDesembarque(desembarqueId);
+        return mapper.toResponse(op);
+    }
+
+    private Personal exigirRegistradorDePasajeros(Operacion op, UUID usuarioId) {
+        Personal p = buscarPersonal(usuarioId);
+        // Igual que el registro de pasajeros: solo la taquilla cuenta pasajeros
+        if (p.getRol() != Rol.TAQUILLERO) {
+            throw new ForbiddenException("Solo el taquillero registra desembarques");
+        }
+        return p;
+    }
+
     // ---------------------------------------------------------------- Auxiliares
 
     private Operacion buscar(UUID id) {

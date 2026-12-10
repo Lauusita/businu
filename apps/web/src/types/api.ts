@@ -8,7 +8,7 @@ import type {
   ConjuntoExportacion, Embarcaciones, Embarcaderos, EntidadCompetente, EstadoActivo, EstadoEmbarcacion, EstadoEnvio,
   EstadoInforme, EstadoNave, EstadoOperacion, EstadoPqrs, EstadoSeguimiento, EstructuraAyuda, FranjaHoraria,
   FuncionMarca, GrupoEtario, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
-  TipoCombustible, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
+  TipoCombustible, TipoDiscapacidad, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
   TipoReferenciaFalla, TipoRegistroInfraestructura, TipoVinculacion,
 } from './enums'
 
@@ -99,6 +99,8 @@ export interface EmbarcacionResponse {
   nombre: Embarcaciones
   patente: string
   capacidadPasajeros: number
+  /** Puestos del apoya bicicletas (entrada trasera). */
+  capacidadBicicletas: number
   estado: EstadoEmbarcacion
   motores: MotorDTO[]
 }
@@ -164,6 +166,38 @@ export interface HojaDeVidaResponse {
   proximaIntervencion?: Instant
   costoTotalMantenimiento: number
   intervenciones: MantenimientoResponse[]
+  /** Actividad de la bitácora de zarpes de la embarcación. */
+  zarpes?: ResumenZarpes
+  /** Zarpes con novedades (los 50 más recientes; el total está en zarpes.conNovedades). */
+  novedadesZarpes?: NovedadZarpe[]
+}
+export interface ResumenZarpes {
+  total: number
+  finalizados: number
+  suspendidos: number
+  enCurso: number
+  horasNavegacion: number
+  horasMotor: number
+  pasajeros: number
+  ultimoZarpe?: Instant
+  conNovedades: number
+}
+export interface NovedadZarpe {
+  operacionId: UUID
+  codigo: string
+  fechaHoraInicio: Instant
+  origen: string
+  destino: string
+  estado: EstadoOperacion
+  estadoNave: EstadoNave
+  verificacionConforme: boolean
+  verificacionNoConforme: string[]
+  justificacionVerificacion?: string
+  condicionesMecanicas: NovedadMecanicaDTO[]
+  novedades?: string
+  causaSuspension?: string
+  detalleSuspension?: string
+  registradoPor: string
 }
 
 // ---------- Suspensiones ----------
@@ -226,6 +260,8 @@ export interface SuspenderOperacionRequest {
 }
 export interface OperacionResumen {
   id: UUID
+  /** Número legible del viaje: inicial de la embarcación + ddMM + HHmm del zarpe (p. ej. B-0812-0630). */
+  codigo: string
   embarcacion: Embarcaciones
   embarcaderoOrigen: string
   embarcaderoDestino: string
@@ -236,6 +272,8 @@ export interface OperacionResumen {
 }
 export interface OperacionResponse {
   id: UUID
+  /** Número legible del viaje: inicial de la embarcación + ddMM + HHmm del zarpe (p. ej. B-0812-0630). */
+  codigo: string
   embarcacion: { id: UUID; nombre: Embarcaciones; patente: string }
   embarcaderoOrigen: string
   embarcaderoDestino: string
@@ -263,6 +301,44 @@ export interface OperacionResponse {
   horasMotor?: number
   horasNavegacion?: number
   cargues?: { abastecimientoId: UUID; fechaHora: Instant; galones: number; tanqueLleno: boolean }[]
+  capacidadPasajeros: number
+  /** Puestos del apoya bicicletas. */
+  capacidadBicicletas: number
+  /** Pasajeros que bajaron en paradas intermedias. */
+  desembarques?: DesembarqueResponse[]
+  /** Por cada embarcadero del recorrido (origen → destino): suben, bajan y a bordo. */
+  ocupacion?: OcupacionTramo[]
+}
+export interface DesembarqueResponse {
+  id: UUID
+  embarcadero: Embarcaderos
+  embarcaderoDescripcion: string
+  cantidad: number
+  /** De los que bajaron, cuántos con bicicleta (liberan puestos del apoya bicicletas). */
+  conBicicleta: number
+  fechaHora: Instant
+  registradoPor?: string
+}
+export interface OcupacionTramo {
+  embarcadero: Embarcaderos
+  descripcion: string
+  paradaIntermedia: boolean
+  suben: number
+  /** Registrados si bajanRegistrados; si no, los destinos declarados al abordar. */
+  bajan: number
+  bajanRegistrados: boolean
+  aBordoAlLlegar: number
+  aBordoAlZarpar: number
+  bicicletasSuben: number
+  /** Solo las registradas en desembarques (en el destino final, todas las que llegan). */
+  bicicletasBajan: number
+  bicicletasAlZarpar: number
+}
+export interface DesembarqueRequest {
+  embarcadero: Embarcaderos
+  cantidad: number
+  conBicicleta?: number
+  fechaHora?: Instant | null
 }
 export interface FiltroOperaciones {
   embarcacion?: Embarcaciones
@@ -281,6 +357,10 @@ export interface UsuarioRequest {
   porSexo: Partial<Record<Sexo, number>>
   porGrupoEtario: Partial<Record<GrupoEtario, number>>
   porDestino: Partial<Record<Embarcaderos, number>>
+  /** Cuántos suben con bicicleta (apoya bicicletas). No puede superar el total. */
+  conBicicleta?: number
+  /** Usuarios con discapacidad por tipo: subconjunto del total (cada persona una vez). */
+  porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
 }
 export interface UsuarioResponse {
   id: UUID
@@ -291,6 +371,9 @@ export interface UsuarioResponse {
   usuariosTransportados: number
   porSexo?: Partial<Record<Sexo, number>>
   porGrupoEtario?: Partial<Record<GrupoEtario, number>>
+  conBicicleta?: number
+  porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
+  conDiscapacidad?: number
   registradoPor?: string
   creadoEn?: Instant
 }
@@ -318,6 +401,9 @@ export interface ConsolidadoDemanda {
   porFranjaHoraria: { franja: FranjaHoraria; desde: string; hasta: string; usuarios: number }[]
   porHora: { hora: number; usuarios: number }[]
   serie: { fecha: FechaISO; usuarios: number; viajes: number }[]
+  conBicicleta: number
+  conDiscapacidad: number
+  porDiscapacidad: Record<TipoDiscapacidad, number>
 }
 
 // ---------- Combustible ----------
@@ -410,7 +496,7 @@ export interface RegistroInfraResponse {
   pendienteDeComunicar: boolean
   horasSinComunicar?: number
   comunicacion?: { fecha: Instant; medio: MedioComunicacion; referencia?: string; comunicadoPor?: string }
-  cierre?: { fecha: Instant; observacion: string; cerradoPor?: string }
+  cierre?: { fecha: Instant; observacion: string; estadoAlCierre?: EstadoActivo; cerradoPor?: string }
   registradoPor?: string
   evidencias?: Soporte[]
 }
@@ -420,6 +506,8 @@ export interface EstadoInfraestructura {
   estadoActual: EstadoActivo
   ultimaRevision: Instant | null
   registrosAbiertos: number
+  /** Estado vigente de cada componente con registros (el peor primero). */
+  componentes?: { componente: ComponenteInfraestructura; estado: EstadoActivo; desde: Instant }[]
 }
 export interface FiltroRegistrosInfra {
   estado?: EstadoSeguimiento
@@ -434,9 +522,9 @@ export interface FiltroRegistrosInfra {
 export interface ComunicacionRequest {
   referenciaTipo: TipoReferenciaFalla
   referenciaId: UUID
-  destinatario?: string | null
-  asunto: string
-  mensaje: string
+  /** Opcionales para INFRAESTRUCTURA: el servidor arma el correo a partir del registro. */
+  asunto?: string
+  mensaje?: string
 }
 export interface ComunicacionResponse {
   id: UUID
