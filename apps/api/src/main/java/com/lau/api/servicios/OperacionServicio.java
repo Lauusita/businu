@@ -182,7 +182,7 @@ public class OperacionServicio {
     public OperacionResponse finalizar(UUID id, FinalizarOperacionRequest r, UUID usuarioId) {
         Operacion op = buscarParaModificar(id, usuarioId);
         Instant fin = ahoraSiNulo(r.fechaHoraFin());
-//        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), fin, "llegada");
+        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), fin, "llegada");
         op.registrarHorometrosFinales(lecturas(r.lecturasHorometro()));     // R37
         op.finalizar(fin, r.horometroFinal());
         liberarTripulacion(op);
@@ -212,7 +212,7 @@ public class OperacionServicio {
         Operacion op = buscar(id);
         Personal quien = exigirRegistradorDePasajeros(op, usuarioId);
         Instant momento = ahoraSiNulo(r.fechaHora());
-//        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "hora del desembarque");
+        horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "hora del desembarque");
         op.registrarDesembarque(r.embarcadero(), r.cantidad(), r.conBicicleta() == null ? 0 : r.conBicicleta(), momento, quien);
         return mapper.toResponse(op);
     }
