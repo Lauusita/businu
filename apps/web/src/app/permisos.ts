@@ -2,6 +2,7 @@ import type { Rol } from '../types/enums'
 
 /**
  * Qué módulos ve cada rol, según las anotaciones @PreAuthorize del backend.
+ * El SUPERVISOR tiene acceso a todo (ver `puede`); la matriz lo incluye además por claridad.
  * Ocultar un módulo es solo una ayuda de navegación: la API sigue validando cada permiso.
  */
 export type Permiso =
@@ -38,7 +39,7 @@ const MATRIZ: Record<Permiso, Rol[]> = {
   'infraestructura.comunicar': TODOS,   // cualquiera que registre la novedad la puede comunicar
   'infraestructura.cerrar': SUP,
   'usuarios.ver': ['SUPERVISOR', 'TAQUILLERO'], // supervisor: caracterización · taquillero: registro
-  'usuarios.registrar': SUP_TAQ,           // solo el taquillero registra pasajeros y desembarques (el operador no)
+  'usuarios.registrar': SUP_TAQ,        // taquilla y supervisor registran pasajeros y desembarques (el operador no)
   'usuarios.caracterizacion': SUP,
   personal: SUP,
   combustible: SUP_OP,
@@ -50,4 +51,6 @@ const MATRIZ: Record<Permiso, Rol[]> = {
   comunicaciones: SUP_OP,               // novedades de viaje, suspensión y mantenimiento
 }
 
-export const puede = (rol: Rol | undefined, permiso: Permiso) => !!rol && MATRIZ[permiso].includes(rol)
+/** El supervisor puede todo; los demás roles, lo que diga la matriz. */
+export const puede = (rol: Rol | undefined, permiso: Permiso) =>
+  rol === 'SUPERVISOR' || (!!rol && MATRIZ[permiso].includes(rol))

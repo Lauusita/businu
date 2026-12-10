@@ -32,7 +32,7 @@ import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } from './AccionesViaje'
 import { DialogoDesembarque } from './Desembarque'
 import { DialogoEmbarque } from './DialogoEmbarque'
-import { paradasIntermedias } from './desembarque-utils'
+import { paradasIntermedias, refrescoSiEnCurso } from './desembarque-utils'
 
 const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string }[] = [
   { clave: 'aceiteMotor', etiqueta: 'Aceite de motor' },
@@ -53,8 +53,10 @@ export function DetalleViajePage() {
   const puedeDesembarcar = usePermiso('viajes.desembarcar')
   const puedeEmbarcar = usePermiso('viajes.embarcar')
   const [dialogo, setDialogo] = useState<Dialogo>(null)
-  const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id) })
-  const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id) })
+  // En curso se refresca solo: la taquilla ve la parada en cuanto el operador la registra
+  const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id), refetchInterval: (c) => refrescoSiEnCurso(c.state.data) })
+  const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id),
+    refetchInterval: () => refrescoSiEnCurso(q.data) })
 
   if (q.isLoading) return <Pagina titulo="Bitácora de viaje"><Cargando alto={320} /></Pagina>
   if (q.error || !q.data) return <Pagina titulo="Bitácora de viaje"><Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta></Pagina>
@@ -78,7 +80,9 @@ export function DetalleViajePage() {
     <Pagina
       titulo={`Bitácora ${codigo}`}
       migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' }, { etiqueta: codigo }]}
-      descripcion={enCurso ? 'Viaje en curso: registre las paradas, actualice las novedades y finalícelo al llegar.' : 'Consulta de la bitácora registrada · solo lectura.'}
+      descripcion={!enCurso ? 'Consulta de la bitácora registrada · solo lectura.'
+        : editable ? 'Viaje en curso: registre las paradas, actualice las novedades y finalícelo al llegar.'
+        : 'Viaje en curso: registre a los pasajeros que suben y bajan en cada embarcadero.'}
       acciones={
         <>
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>

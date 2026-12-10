@@ -11,7 +11,7 @@ import { RegistroUsuarios } from '../usuarios/RegistroUsuariosPage'
 export function DialogoEmbarque({ op, abierto, onCerrar }: { op: OperacionResponse; abierto: boolean; onCerrar: () => void }) {
   if (!abierto) return null
   return (
-    <Modal abierto onCerrar={onCerrar} ancho="lg" titulo="Registrar embarque"
+    <Modal abierto onCerrar={onCerrar} ancho="lg" titulo="Pasajeros"
       subtitulo={`Viaje ${op.codigo} · ${EMBARCACION[op.embarcacion.nombre]} · ${op.embarcaderoOrigen} → ${op.embarcaderoDestino}`}>
       <RegistroUsuarios viajeFijo={op} onRegistrado={onCerrar} />
     </Modal>
