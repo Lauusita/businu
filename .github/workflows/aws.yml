@@ -53,4 +53,13 @@ jobs:
       - name: Desplegar en ECS
         run: |
           aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --force-new-deployment > /dev/null
-          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          # ECS Express (azul/verde + 3 min de incorporación) puede tardar más de los 10 min del waiter
+          for i in $(seq 1 80); do
+            ESTADO=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+              --query 'services[0].deployments[?status==`PRIMARY`].rolloutState | [0]' --output text)
+            echo "Intento $i: $ESTADO"
+            [ "$ESTADO" = "COMPLETED" ] && exit 0
+            [ "$ESTADO" = "FAILED" ] && { echo "El despliegue falló en ECS"; exit 1; }
+            sleep 15
+          done
+          echo "Tiempo de espera agotado (20 min)"; exit 1
