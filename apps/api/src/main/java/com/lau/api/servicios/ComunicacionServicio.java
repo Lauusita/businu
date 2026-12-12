@@ -180,6 +180,7 @@ public class ComunicacionServicio {
     private Contenido contenidoOperacion(UUID id) {
         return tx.execute(s -> {
             Operacion o = operaciones.findById(id).orElseThrow(() -> new NotFoundException("Viaje no encontrado"));
+            o.exigirHoraDelZarpe(Instant.now());   // las novedades se comunican desde la hora del zarpe
             Severidad maxima = o.getCondicionesMecanicas().stream().map(NovedadMecanica::getSeveridad)
                     .max(Comparator.naturalOrder()).orElse(null);
             String nombre = legible(o.getEmbarcacion().getNombre().name());

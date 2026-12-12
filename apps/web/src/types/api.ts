@@ -7,7 +7,7 @@ import type {
   AgrupacionSerie, AspectoAfectado, CausaSuspension, ColorLuz, ComponenteInfraestructura, CondicionClimatica,
   ConjuntoExportacion, Embarcaciones, Embarcaderos, EntidadCompetente, EstadoActivo, EstadoEmbarcacion, EstadoEnvio,
   EstadoInforme, EstadoNave, EstadoOperacion, EstadoPqrs, EstadoSeguimiento, EstructuraAyuda, FranjaHoraria,
-  FuncionMarca, GrupoEtario, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
+  FuncionMarca, GrupoEtario, MotivoViaje, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
   TipoCombustible, TipoDiscapacidad, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
   TipoReferenciaFalla, TipoRegistroInfraestructura, TipoVinculacion,
 } from './enums'
@@ -242,6 +242,16 @@ export interface CrearOperacionRequest {
   tripulacionIds: UUID[]
   lecturasHorometro?: LecturaHorometro[]
 }
+/** Viaje agendado: solo embarcación, recorrido y hora. El resto del zarpe se registra al llegar la hora. */
+export interface ProgramarViajeRequest {
+  embarcacionId: UUID
+  embarcaderoOrigen: Embarcaderos
+  embarcaderoDestino: Embarcaderos
+  fechaHoraInicio: Instant
+}
+export type ReprogramarViajeRequest = Partial<ProgramarViajeRequest>
+/** Completa el zarpe de un viaje programado (sin embarcación ni recorrido: ya están en el viaje). */
+export type IniciarZarpeRequest = Omit<CrearOperacionRequest, 'embarcacionId' | 'embarcaderoOrigen' | 'embarcaderoDestino'>
 export interface ActualizarOperacionRequest {
   condicionClimatica?: CondicionClimatica
   nivelRio?: NivelRio
@@ -250,7 +260,12 @@ export interface ActualizarOperacionRequest {
   observaciones?: string
 }
 export interface ParadaRequest { embarcadero: Embarcaderos; horaLlegada: Instant; horaSalida: Instant }
-export interface FinalizarOperacionRequest { fechaHoraFin: Instant; lecturasHorometro: LecturaHorometro[] }
+export interface FinalizarOperacionRequest {
+  fechaHoraFin: Instant
+  lecturasHorometro: LecturaHorometro[]
+  /** El viaje salió solo con la tripulación: permite finalizar con 0 usuarios registrados. */
+  sinPasajeros?: boolean
+}
 export interface SuspenderOperacionRequest {
   causa: CausaSuspension
   detalle?: string | null
@@ -267,6 +282,8 @@ export interface OperacionResumen {
   embarcaderoDestino: string
   fechaHoraInicio: Instant
   fechaHoraFin: Instant | null
+  /** Hora agendada si el viaje se programó con anticipación. */
+  fechaHoraProgramada?: Instant | null
   estado: EstadoOperacion
   totalUsuariosTransportados: number
 }
@@ -279,12 +296,15 @@ export interface OperacionResponse {
   embarcaderoDestino: string
   fechaHoraInicio: Instant
   fechaHoraFin?: Instant
+  /** Hora agendada si el viaje se programó con anticipación. */
+  fechaHoraProgramada?: Instant
   estado: EstadoOperacion
-  estadoNave: EstadoNave
-  verificacion: VerificacionPrevia
+  /** Datos del zarpe: no vienen mientras el viaje está PROGRAMADO. */
+  estadoNave?: EstadoNave
+  verificacion?: VerificacionPrevia
   justificacionVerificacion?: string
-  condicionClimatica: CondicionClimatica
-  nivelRio: NivelRio
+  condicionClimatica?: CondicionClimatica
+  nivelRio?: NivelRio
   tripulacion: { id: UUID; nombre: string; rol: Rol }[]
   paradas: { embarcadero: string; horaLlegada: Instant; horaSalida: Instant }[]
   sinNovedadesMecanicas: boolean
@@ -316,6 +336,8 @@ export interface DesembarqueResponse {
   cantidad: number
   /** De los que bajaron, cuántos con bicicleta (liberan puestos del apoya bicicletas). */
   conBicicleta: number
+  /** De los que bajaron, cuántos niños en brazos (no liberan puesto). */
+  enBrazos: number
   fechaHora: Instant
   registradoPor?: string
 }
@@ -333,11 +355,17 @@ export interface OcupacionTramo {
   /** Solo las registradas en desembarques (en el destino final, todas las que llegan). */
   bicicletasBajan: number
   bicicletasAlZarpar: number
+  /** Niños de hasta 2 años cargados en brazos: van a bordo pero no ocupan puesto. */
+  enBrazosSuben: number
+  enBrazosAlZarpar: number
+  /** Puestos ocupados al zarpar = a bordo − niños en brazos. Es lo que se compara con la capacidad. */
+  puestosAlZarpar: number
 }
 export interface DesembarqueRequest {
   embarcadero: Embarcaderos
   cantidad: number
   conBicicleta?: number
+  enBrazos?: number
   fechaHora?: Instant | null
 }
 export interface FiltroOperaciones {
@@ -357,8 +385,12 @@ export interface UsuarioRequest {
   porSexo: Partial<Record<Sexo, number>>
   porGrupoEtario: Partial<Record<GrupoEtario, number>>
   porDestino: Partial<Record<Embarcaderos, number>>
+  /** Estudio, trabajo, turismo o movilidad: suma el total del abordaje. */
+  porMotivoViaje: Partial<Record<MotivoViaje, number>>
   /** Cuántos suben con bicicleta (apoya bicicletas). No puede superar el total. */
   conBicicleta?: number
+  /** Niños de meses hasta 2 años cargados en brazos (de primera infancia): no ocupan puesto. */
+  enBrazos?: number
   /** Usuarios con discapacidad por tipo: subconjunto del total (cada persona una vez). */
   porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
 }
@@ -371,7 +403,10 @@ export interface UsuarioResponse {
   usuariosTransportados: number
   porSexo?: Partial<Record<Sexo, number>>
   porGrupoEtario?: Partial<Record<GrupoEtario, number>>
+  /** Vacío en los abordajes registrados antes de que se pidiera el motivo. */
+  porMotivoViaje?: Partial<Record<MotivoViaje, number>>
   conBicicleta?: number
+  enBrazos?: number
   porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
   conDiscapacidad?: number
   registradoPor?: string
@@ -404,6 +439,9 @@ export interface ConsolidadoDemanda {
   conBicicleta: number
   conDiscapacidad: number
   porDiscapacidad: Record<TipoDiscapacidad, number>
+  porMotivoViaje?: Record<MotivoViaje, number>
+  /** Usuarios de abordajes registrados antes de que se pidiera el motivo de viaje. */
+  sinMotivoViaje?: number
 }
 
 // ---------- Combustible ----------

@@ -187,7 +187,7 @@ function DialogoDocumento({ personalId, tipoInicial, onCerrar }: { personalId: s
         {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(TIPO_DOCUMENTO)} value={tipo} onChange={(e) => setTipo(e.target.value as TipoDocumentoPersonal)} />}
       </Campo>
       {tipo === 'PLANILLA_PILA' && (
-        <Campo etiqueta="Mes de la planilla" obligatorio error={intentado ? errores.periodo : undefined}>{(p) => <Entrada {...p} type="month" max={mesActual()} value={periodo} onChange={(e) => setPeriodo(e.target.value)} />}</Campo>
+        <Campo etiqueta="Mes de la planilla" obligatorio error={intentado ? errores.periodo : undefined}>{(p) => <Entrada {...p} type="month" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />}</Campo>
       )}
       <Campo etiqueta="Observaciones" opcional>{(p) => <Entrada {...p} maxLength={500} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Vigencia, entidad que expide…" />}</Campo>
       <Campo etiqueta="Archivo" obligatorio error={intentado ? errores.archivo : undefined}>

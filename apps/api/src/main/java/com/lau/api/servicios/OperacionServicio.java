@@ -69,7 +69,9 @@ public class OperacionServicio {
 
     /** Para el taquillero: operaciones en curso en las que se puede abordar en su embarcadero. */
     public List<OperacionResumen> abiertasEn(Embarcaderos embarcadero) {
+        Instant ahora = Instant.now();
         return operaciones.findByEstadoOrderByFechaHoraInicio(EstadoOperacion.EN_CURSO).stream()
+                .filter(o -> !o.getFechaHoraInicio().isAfter(ahora))        // pasajeros desde la hora del zarpe
                 .filter(o -> embarcadero == null || o.admiteAbordajeEn(embarcadero))
                 .map(mapper::toResumen)
                 .toList();
@@ -79,20 +81,9 @@ public class OperacionServicio {
 
     @Transactional
     public OperacionResponse crear(CrearOperacionRequest r, UUID personalId) {
-        Personal registrador = buscarPersonal(personalId);
-        exigirRol(registrador, Rol.OPERADOR_EMBARCACION, Rol.SUPERVISOR);
-        if (!registrador.isContratoActivo()) {
-            throw new BusinessException("Su contrato no se encuentra activo: no puede registrar operaciones");
-        }
-
-        Embarcacion embarcacion = embarcaciones.findById(r.embarcacionId())
-                .orElseThrow(() -> new NotFoundException("Embarcación no encontrada"));
-        if (operaciones.existsByEmbarcacionIdAndEstado(embarcacion.getId(), EstadoOperacion.EN_CURSO)) {
-            throw new BusinessException("La embarcación " + embarcacion.getNombre()
-                    + " ya tiene una operación en curso: finalícela o suspéndala antes de abrir otra");
-        }
-
-        suspensiones.exigirSinSuspensionVigente(embarcacion.getId());     // R48
+        Personal registrador = exigirQuienZarpa(personalId);
+        Embarcacion embarcacion = buscarEmbarcacion(r.embarcacionId());
+        exigirEmbarcacionLibre(embarcacion);
 
         Instant inicio = ahoraSiNulo(r.fechaHoraInicio());
         horario.exigirZarpePermitido(inicio);
@@ -101,8 +92,114 @@ public class OperacionServicio {
                 inicio, r.estadoNave(), mapper.toVerificacion(r.verificacion()),
                 r.justificacionVerificacion(), r.condicionClimatica(), r.nivelRio(),
                 NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()), registrador);
+        completarZarpe(op, registrador, r.tripulacionIds(), r.lecturasHorometro());
+        return mapper.toResponse(operaciones.save(op));
+    }
 
-        Set<UUID> ids = new LinkedHashSet<>(r.tripulacionIds());
+    // ---------------------------------------------------------------- Viajes programados
+
+    /**
+     * Agenda un viaje: solo se asigna la embarcación, el recorrido y la hora. La tripulación, la verificación
+     * previa, los pasajeros y las novedades se registran cuando llegue la hora del zarpe ({@link #iniciar}).
+     */
+    @Transactional
+    public OperacionResponse programar(ProgramarViajeRequest r, UUID personalId) {
+        Personal quien = exigirQuienZarpa(personalId);
+        Embarcacion embarcacion = buscarEmbarcacion(r.embarcacionId());
+        validarProgramacion(embarcacion, r.fechaHoraInicio(), null);
+        Operacion op = Operacion.programar(embarcacion, r.embarcaderoOrigen(), r.embarcaderoDestino(),
+                r.fechaHoraInicio(), quien);
+        return mapper.toResponse(operaciones.save(op));
+    }
+
+    @Transactional
+    public OperacionResponse reprogramar(UUID id, ReprogramarViajeRequest r, UUID usuarioId) {
+        Operacion op = buscarProgramadoParaModificar(id, usuarioId);
+        Embarcacion embarcacion = r.embarcacionId() != null ? buscarEmbarcacion(r.embarcacionId()) : op.getEmbarcacion();
+        Instant hora = r.fechaHoraInicio() != null ? r.fechaHoraInicio() : op.getFechaHoraInicio();
+        validarProgramacion(embarcacion, hora, op.getId());
+        op.reprogramar(embarcacion, r.embarcaderoOrigen(), r.embarcaderoDestino(), hora);
+        return mapper.toResponse(op);
+    }
+
+    /** Elimina un viaje programado que no se va a realizar (no tiene pasajeros ni bitácora). */
+    @Transactional
+    public void cancelarProgramacion(UUID id, UUID usuarioId) {
+        Operacion op = buscarProgramadoParaModificar(id, usuarioId);
+        operaciones.delete(op);
+    }
+
+    /**
+     * Llegó la hora del viaje programado: se completa el zarpe (tripulación, verificación previa,
+     * condiciones y horómetros) y el viaje pasa a EN_CURSO. Desde ese momento se registran pasajeros y novedades.
+     */
+    @Transactional
+    public OperacionResponse iniciar(UUID id, IniciarZarpeRequest r, UUID personalId) {
+        Personal quien = exigirQuienZarpa(personalId);
+        Operacion op = buscar(id);
+        if (!op.esProgramado()) {
+            throw new BusinessException("El viaje ya zarpó: está " + op.getEstado().getDescripcion().toLowerCase());
+        }
+        Instant ahora = Instant.now();
+        if (op.getFechaHoraInicio().isAfter(ahora)) {
+            throw new BusinessException("El viaje está programado para "
+                    + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm a", java.util.Locale.forLanguageTag("es-CO"))
+                            .format(op.getFechaHoraInicio().atZone(horario.zona()))
+                    + ": el zarpe se registra cuando llegue la hora");
+        }
+        exigirEmbarcacionLibre(op.getEmbarcacion());
+        Instant inicio = ahoraSiNulo(r.fechaHoraInicio());
+        horario.exigirZarpePermitido(inicio);
+        op.zarpar(inicio, r.estadoNave(), mapper.toVerificacion(r.verificacion()), r.justificacionVerificacion(),
+                r.condicionClimatica(), r.nivelRio(), NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()));
+        completarZarpe(op, quien, r.tripulacionIds(), r.lecturasHorometro());
+        return mapper.toResponse(op);
+    }
+
+    private void validarProgramacion(Embarcacion embarcacion, Instant hora, UUID excluir) {
+        if (!hora.isAfter(Instant.now())) {
+            throw new BusinessException("La hora del viaje programado ya pasó: registre el zarpe directamente");
+        }
+        horario.exigirZarpePermitido(hora);
+        suspensiones.exigirSinSuspensionVigente(embarcacion.getId());     // R48
+        // Misma embarcación y mismo minuto: el número del viaje (inicial + fecha + hora) quedaría repetido
+        Instant minuto = hora.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        boolean ocupada = operaciones.findByEmbarcacionIdAndFechaHoraInicioGreaterThanEqualAndFechaHoraInicioLessThan(
+                        embarcacion.getId(), minuto, minuto.plusSeconds(60)).stream()
+                .anyMatch(o -> !o.getId().equals(excluir) && o.getEstado() != EstadoOperacion.SUSPENDIDA);
+        if (ocupada) {
+            throw new BusinessException("La embarcación " + embarcacion.getNombre()
+                    + " ya tiene un viaje a esa hora");
+        }
+    }
+
+    // ---------------------------------------------------------------- Zarpe: partes comunes
+
+    private Personal exigirQuienZarpa(UUID personalId) {
+        Personal registrador = buscarPersonal(personalId);
+        exigirRol(registrador, Rol.OPERADOR_EMBARCACION, Rol.SUPERVISOR);
+        if (!registrador.isContratoActivo()) {
+            throw new BusinessException("Su contrato no se encuentra activo: no puede registrar operaciones");
+        }
+        return registrador;
+    }
+
+    private Embarcacion buscarEmbarcacion(UUID id) {
+        return embarcaciones.findById(id).orElseThrow(() -> new NotFoundException("Embarcación no encontrada"));
+    }
+
+    private void exigirEmbarcacionLibre(Embarcacion embarcacion) {
+        if (operaciones.existsByEmbarcacionIdAndEstado(embarcacion.getId(), EstadoOperacion.EN_CURSO)) {
+            throw new BusinessException("La embarcación " + embarcacion.getNombre()
+                    + " ya tiene una operación en curso: finalícela o suspéndala antes de abrir otra");
+        }
+        suspensiones.exigirSinSuspensionVigente(embarcacion.getId());     // R48
+    }
+
+    /** Tripulación, horómetros iniciales y cargues de combustible del zarpe (directo o programado). */
+    private void completarZarpe(Operacion op, Personal registrador, Set<UUID> tripulacionIds,
+                                List<LecturaHorometroRequest> lecturasHorometro) {
+        Set<UUID> ids = new LinkedHashSet<>(tripulacionIds);
         if (registrador.getRol() == Rol.OPERADOR_EMBARCACION) {
             ids.add(registrador.getId());                    // quien zarpa va a bordo
         }
@@ -114,7 +211,10 @@ public class OperacionServicio {
 
         // Respaldo en BD por si la bandera de disponibilidad quedó desincronizada
         Set<UUID> tripulantes = op.getTripulacion().stream().map(Personal::getId).collect(Collectors.toSet());
-        if (operaciones.existsByEstadoAndTripulacion_IdIn(EstadoOperacion.EN_CURSO, tripulantes)) {
+        boolean enOtra = op.getId() == null
+                ? operaciones.existsByEstadoAndTripulacion_IdIn(EstadoOperacion.EN_CURSO, tripulantes)
+                : operaciones.existsByEstadoAndTripulacion_IdInAndIdNot(EstadoOperacion.EN_CURSO, tripulantes, op.getId());
+        if (enOtra) {
             throw new BusinessException("Uno o más tripulantes ya están en otra operación en curso");
         }
         if (op.cantidadDeOperadores() < 2) {
@@ -124,9 +224,11 @@ public class OperacionServicio {
             throw new BusinessException("La tripulación debe incluir un guía de turismo (§7.1.4)");
         }
 
-        op.registrarHorometrosIniciales(lecturas(r.lecturasHorometro()));   // R37
+        op.registrarHorometrosIniciales(lecturas(lecturasHorometro));   // R37
 
         // R16: los cargues de combustible hechos desde el viaje anterior quedan en esta bitácora
+        Embarcacion embarcacion = op.getEmbarcacion();
+        Instant inicio = op.getFechaHoraInicio();
         Instant desde = operaciones
                 .findFirstByEmbarcacionIdAndFechaHoraFinLessThanEqualOrderByFechaHoraFinDesc(embarcacion.getId(), inicio)
                 .map(Operacion::getFechaHoraFin)
@@ -136,7 +238,6 @@ public class OperacionServicio {
                         embarcacion.getId(), desde, inicio));
 
         op.getTripulacion().forEach(p -> p.setDisponibilidad(false));
-        return mapper.toResponse(operaciones.save(op));
     }
 
     // ---------------------------------------------------------------- Actualización y acciones
@@ -144,6 +245,7 @@ public class OperacionServicio {
     @Transactional
     public OperacionResponse actualizar(UUID id, ActualizarOperacionRequest r, UUID usuarioId) {
         Operacion op = buscarParaModificar(id, usuarioId);
+        op.exigirHoraDelZarpe(Instant.now());          // las novedades se registran desde la hora del zarpe
         op.actualizarBitacora(r.condicionClimatica(), r.nivelRio(), r.novedades(), r.observaciones());
         if (r.condicionesMecanicas() != null) {
             op.registrarCondicionesMecanicas(NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()));
@@ -184,7 +286,7 @@ public class OperacionServicio {
         Instant fin = ahoraSiNulo(r.fechaHoraFin());
         horario.exigirDentroDeJornada(op.getFechaHoraInicio(), fin, "llegada");
         op.registrarHorometrosFinales(lecturas(r.lecturasHorometro()));     // R37
-        op.finalizar(fin, r.horometroFinal());
+        op.finalizar(fin, r.horometroFinal(), Boolean.TRUE.equals(r.sinPasajeros()));
         liberarTripulacion(op);
         return mapper.toResponse(op);
     }
@@ -211,9 +313,11 @@ public class OperacionServicio {
     public OperacionResponse registrarDesembarque(UUID id, DesembarqueRequest r, UUID usuarioId) {
         Operacion op = buscar(id);
         Personal quien = exigirRegistradorDePasajeros(op, usuarioId);
+        op.exigirHoraDelZarpe(Instant.now());
         Instant momento = ahoraSiNulo(r.fechaHora());
         horario.exigirDentroDeJornada(op.getFechaHoraInicio(), momento, "hora del desembarque");
-        op.registrarDesembarque(r.embarcadero(), r.cantidad(), r.conBicicleta() == null ? 0 : r.conBicicleta(), momento, quien);
+        op.registrarDesembarque(r.embarcadero(), r.cantidad(), r.conBicicleta() == null ? 0 : r.conBicicleta(),
+                r.enBrazos() == null ? 0 : r.enBrazos(), momento, quien);
         return mapper.toResponse(op);
     }
 
@@ -252,6 +356,17 @@ public class OperacionServicio {
                 || (usuario.getRol() == Rol.OPERADOR_EMBARCACION && op.esTripulante(usuario));
         if (!autorizado) {
             throw new ForbiddenException("Solo el supervisor o un operador de la tripulación puede modificar esta operación");
+        }
+        return op;
+    }
+
+    /** Modifica o cancela la programación el supervisor o un operador de embarcación. */
+    private Operacion buscarProgramadoParaModificar(UUID operacionId, UUID usuarioId) {
+        Operacion op = buscar(operacionId);
+        Personal usuario = buscarPersonal(usuarioId);
+        exigirRol(usuario, Rol.OPERADOR_EMBARCACION, Rol.SUPERVISOR);
+        if (!op.esProgramado()) {
+            throw new BusinessException("El viaje ya zarpó: solo se modifica o cancela un viaje programado");
         }
         return op;
     }

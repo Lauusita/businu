@@ -6,6 +6,7 @@ import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.AgrupacionSerie;
 import com.lau.api.dominio.enums.pasajeros.FranjaHoraria;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import java.math.BigDecimal;
@@ -38,7 +39,9 @@ public record ConsolidadoDemandaResponse(
         List<Punto> serie,
         int conBicicleta,                                  // usuarios que usaron el apoya bicicletas
         int conDiscapacidad,                               // usuarios con discapacidad (cada uno una vez)
-        Map<TipoDiscapacidad, Integer> porDiscapacidad) {
+        Map<TipoDiscapacidad, Integer> porDiscapacidad,
+        Map<MotivoViaje, Integer> porMotivoViaje,          // estudio, trabajo, turismo o movilidad
+        int sinMotivoViaje) {                              // usuarios de abordajes anteriores al motivo de viaje
 
     public record Suspendidos(int viajes, int usuarios) { }
 

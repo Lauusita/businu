@@ -21,7 +21,14 @@ public interface OperacionRepositorio extends JpaRepository<Operacion, UUID>, Jp
 
     List<Operacion> findByEstadoOrderByFechaHoraInicio(EstadoOperacion estado);
 
+    /** Viajes de la embarcación que zarpan (o están programados) dentro de un intervalo. */
+    List<Operacion> findByEmbarcacionIdAndFechaHoraInicioGreaterThanEqualAndFechaHoraInicioLessThan(
+            UUID embarcacionId, Instant desde, Instant hasta);
+
     boolean existsByEstadoAndTripulacion_IdIn(EstadoOperacion estado, Collection<UUID> personalIds);
+
+    /** Igual, sin contar la propia operación (zarpe de un viaje programado, que ya existe). */
+    boolean existsByEstadoAndTripulacion_IdInAndIdNot(EstadoOperacion estado, Collection<UUID> personalIds, UUID id);
 
     /** Último viaje cerrado de la embarcación antes de un momento (cargues de combustible, R16). */
     Optional<Operacion> findFirstByEmbarcacionIdAndFechaHoraFinLessThanEqualOrderByFechaHoraFinDesc(
@@ -80,7 +87,7 @@ public interface OperacionRepositorio extends JpaRepository<Operacion, UUID>, Jp
                      WHERE o3.embarcacion_id = :embarcacionId) AS "pasajeros",
                    max(o.fecha_hora_inicio) AS "ultimoZarpe"
               FROM operaciones o
-             WHERE o.embarcacion_id = :embarcacionId
+             WHERE o.embarcacion_id = :embarcacionId AND o.estado <> 'PROGRAMADO'
             """)
     TotalesZarpes totalesZarpes(@Param("embarcacionId") UUID embarcacionId);
 }

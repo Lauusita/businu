@@ -19,4 +19,5 @@ export function puntoActual(op: OperacionResponse): Embarcaderos | undefined {
 
 /** Mientras el viaje sigue en curso, se refresca solo: la taquilla ve al momento la parada que registra el operador. */
 export const REFRESCO_EN_CURSO = 15_000
-export const refrescoSiEnCurso = (op?: OperacionResponse) => (op?.estado === 'EN_CURSO' ? REFRESCO_EN_CURSO : false)
+export const refrescoSiEnCurso = (op?: OperacionResponse) =>
+  op?.estado === 'EN_CURSO' ? REFRESCO_EN_CURSO : op?.estado === 'PROGRAMADO' ? 2 * REFRESCO_EN_CURSO : false

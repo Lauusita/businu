@@ -10,7 +10,7 @@ public record RadicarPqrsRequest(
         @NotNull TipoPqrs tipo,
         @NotBlank @Size(min = 10, max = 3000) String descripcion,
         Embarcaderos embarcadero,
-        @PastOrPresent LocalDate fechaHecho,
+        LocalDate fechaHecho,
         @Size(max = 150) String nombre,
         @Email @Size(max = 150) String correo,
         @Pattern(regexp = "^[0-9 +()-]{7,30}$", message = "Teléfono inválido") String telefono,

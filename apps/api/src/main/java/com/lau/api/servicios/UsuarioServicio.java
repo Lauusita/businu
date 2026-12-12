@@ -53,6 +53,9 @@ public class UsuarioServicio {
         }
 
 
+        // Los pasajeros se registran desde la hora del zarpe (no en un viaje programado)
+        operacion.exigirHoraDelZarpe(java.time.Instant.now());
+
         // La embarcación sale de la operación: no se pide en el request
         Usuario usuario = usuarioMapper.requestToUsuario(request, operacion, registrador);
         operacion.validarCapacidad(usuario);        // R16: ocupación acumulada por tramo

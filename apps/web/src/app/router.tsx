@@ -48,6 +48,7 @@ export const router = createBrowserRouter([
       { index: true, element: conPermiso('panel', <PanelPage />) },
       { path: 'viajes', element: conPermiso('viajes.ver', <ViajesPage />) },
       { path: 'viajes/nuevo', element: conPermiso('viajes.registrar', <NuevaBitacoraPage />) },
+      { path: 'viajes/:id/zarpe', element: conPermiso('viajes.registrar', <NuevaBitacoraPage />) },
       { path: 'viajes/:id', element: conPermiso('viajes.ver', <DetalleViajePage />) },
       { path: 'novedades/nueva', element: conPermiso('viajes.registrar', <NovedadPage />) },
       { path: 'embarcaciones', element: conPermiso('embarcaciones.ver', <EmbarcacionesPage />) },

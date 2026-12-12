@@ -22,6 +22,7 @@ public record OperacionResponse(
         String embarcaderoDestino,
         Instant fechaHoraInicio,
         Instant fechaHoraFin,
+        Instant fechaHoraProgramada,          // solo si el viaje se programó con anticipación
         EstadoOperacion estado,
         EstadoNave estadoNave,
         VerificacionPreviaDTO verificacion,
@@ -51,7 +52,7 @@ public record OperacionResponse(
 ) {
 
     public record DesembarqueDTO(UUID id, Embarcaderos embarcadero, String embarcaderoDescripcion, int cantidad,
-                                 int conBicicleta, Instant fechaHora, String registradoPor) { }
+                                 int conBicicleta, int enBrazos, Instant fechaHora, String registradoPor) { }
 
     /**
      * Un embarcadero del recorrido: cuántos suben, cuántos bajan (registrados o, si no hay registro, los
@@ -60,7 +61,8 @@ public record OperacionResponse(
     public record OcupacionTramoDTO(Embarcaderos embarcadero, String descripcion, boolean paradaIntermedia,
                                     int suben, int bajan, boolean bajanRegistrados, int aBordoAlLlegar,
                                     int aBordoAlZarpar, int bicicletasSuben, int bicicletasBajan,
-                                    int bicicletasAlZarpar) { }
+                                    int bicicletasAlZarpar, int enBrazosSuben, int enBrazosAlZarpar,
+                                    int puestosAlZarpar) { }
 
     public record SuspensionDTO(CausaSuspension causa, String causaDescripcion, String detalle, String autoridad) { }
 

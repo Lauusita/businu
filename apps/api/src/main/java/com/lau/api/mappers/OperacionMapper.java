@@ -27,7 +27,7 @@ public class OperacionMapper {
 
     /** Llamar dentro de la transacción: embarcación, tripulación, paradas y usuarios son LAZY. */
     public OperacionResponse toResponse(Operacion o) {
-        VerificacionPrevia v = o.getVerificacion();
+        VerificacionPrevia v = o.getVerificacion();   // null mientras el viaje está programado
         return new OperacionResponse(
                 o.getId(),
                 o.codigo(),
@@ -37,9 +37,10 @@ public class OperacionMapper {
                 o.getEmbarcaderoDestino().getDescripcion(),
                 o.getFechaHoraInicio(),
                 o.getFechaHoraFin(),
+                o.getFechaHoraProgramada(),
                 o.getEstado(),
                 o.getEstadoNave(),
-                new VerificacionPreviaDTO(v.isAceiteMotor(), v.isCombustible(), v.isSistemaDireccion(),
+                v == null ? null : new VerificacionPreviaDTO(v.isAceiteMotor(), v.isCombustible(), v.isSistemaDireccion(),
                         v.isBombaAchique(), v.isLucesNavegacion(), v.isChalecosSalvavidas(), v.isRadioComunicacion()),
                 o.getJustificacionVerificacion(),
                 o.getCondicionClimatica(),
@@ -75,7 +76,7 @@ public class OperacionMapper {
                 o.getEmbarcacion().getCapacidadBicicletas(),
                 o.getDesembarques().stream()
                         .map(d -> new OperacionResponse.DesembarqueDTO(d.getId(), d.getEmbarcadero(),
-                                d.getEmbarcadero().getDescripcion(), d.getCantidad(), d.getConBicicleta(), d.getFechaHora(),
+                                d.getEmbarcadero().getDescripcion(), d.getCantidad(), d.getConBicicleta(), d.getEnBrazos(), d.getFechaHora(),
                                 d.getRegistradoPor().nombreCompleto()))
                         .toList(),
                 ocupacion(o));
@@ -85,6 +86,7 @@ public class OperacionMapper {
         List<Embarcaderos> ruta = o.recorrido();
         int[] aBordo = o.ocupacionPorTramo(null);
         int[] bicis = o.bicicletasPorTramo(null);
+        int[] brazos = o.enBrazosPorTramo(null);
         List<OperacionResponse.OcupacionTramoDTO> filas = new ArrayList<>();
         for (int i = 0; i < ruta.size(); i++) {
             Embarcaderos e = ruta.get(i);
@@ -101,14 +103,17 @@ public class OperacionMapper {
                     : bicisLlegan);
             filas.add(new OperacionResponse.OcupacionTramoDTO(e, e.getDescripcion(), intermedia, suben, bajan,
                     intermedia && o.tieneDesembarquesEn(e), llegan, i < aBordo.length ? aBordo[i] : 0,
-                    bicisSuben, bicisBajan, i < bicis.length ? bicis[i] : 0));
+                    bicisSuben, bicisBajan, i < bicis.length ? bicis[i] : 0,
+                    o.getUsuarios().stream().filter(u -> u.getEmbarcaderoAbordaje() == e).mapToInt(Usuario::getEnBrazos).sum(),
+                    i < brazos.length ? brazos[i] : 0,
+                    i < aBordo.length ? aBordo[i] - brazos[i] : 0));
         }
         return filas;
     }
 
     public OperacionResumen toResumen(Operacion o) {
         return new OperacionResumen(o.getId(), o.codigo(), o.getEmbarcacion().getNombre(), o.getEmbarcaderoOrigen().getDescripcion(),
-                o.getEmbarcaderoDestino().getDescripcion(), o.getFechaHoraInicio(), o.getFechaHoraFin(), o.getEstado(),
+                o.getEmbarcaderoDestino().getDescripcion(), o.getFechaHoraInicio(), o.getFechaHoraFin(), o.getFechaHoraProgramada(), o.getEstado(),
                 o.totalUsuariosTransportados());
     }
 }

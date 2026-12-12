@@ -36,6 +36,37 @@ public class OperacionControlador {
         return ResponseEntity.created(URI.create("/operaciones/" + creada.id())).body(creada);
     }
 
+    /** Agenda un viaje: embarcación, recorrido y hora. El resto del zarpe se registra al llegar la hora. */
+    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    @PostMapping("/programados")
+    public ResponseEntity<OperacionResponse> programar(@Valid @RequestBody ProgramarViajeRequest request,
+                                                       @AuthenticationPrincipal PersonalAuth auth) {
+        OperacionResponse creada = servicio.programar(request, auth.id());
+        return ResponseEntity.created(URI.create("/operaciones/" + creada.id())).body(creada);
+    }
+
+    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    @PatchMapping("/{id}/programacion")
+    public OperacionResponse reprogramar(@PathVariable UUID id, @Valid @RequestBody ReprogramarViajeRequest request,
+                                         @AuthenticationPrincipal PersonalAuth auth) {
+        return servicio.reprogramar(id, request, auth.id());
+    }
+
+    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    @DeleteMapping("/{id}/programacion")
+    public ResponseEntity<Void> cancelarProgramacion(@PathVariable UUID id, @AuthenticationPrincipal PersonalAuth auth) {
+        servicio.cancelarProgramacion(id, auth.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Llegó la hora del viaje programado: se completa el zarpe y el viaje queda en curso. */
+    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    @PostMapping("/{id}/zarpe")
+    public OperacionResponse iniciar(@PathVariable UUID id, @Valid @RequestBody IniciarZarpeRequest request,
+                                     @AuthenticationPrincipal PersonalAuth auth) {
+        return servicio.iniciar(id, request, auth.id());
+    }
+
     @GetMapping("/{id}")
     public OperacionResponse obtener(@PathVariable UUID id) {
         return servicio.obtener(id);

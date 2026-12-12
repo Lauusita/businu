@@ -14,6 +14,7 @@ public record OperacionResumen(
         String embarcaderoDestino,
         Instant fechaHoraInicio,
         Instant fechaHoraFin,
+        Instant fechaHoraProgramada,
         EstadoOperacion estado,
         int totalUsuariosTransportados) {
 }

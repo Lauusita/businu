@@ -8,7 +8,7 @@ import java.util.List;
 public record EmbarcacionRequest(
         @NotBlank @Size(max = 40) String patente,
         @NotNull Embarcaciones nombre,
-        @Positive int capacidadPasajeros,
+        @Positive @Max(36) int capacidadPasajeros,         // Embarcacion.CAPACIDAD_MAXIMA_PASAJEROS
         @Size(max = 255) String nic,
         @Size(max = 100) String constructor,
         @Min(1900) @Max(2100) int anioConstruccion,

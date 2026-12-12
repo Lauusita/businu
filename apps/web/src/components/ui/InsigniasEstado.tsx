@@ -6,7 +6,7 @@ import {
 
 /** Insignias de estado con el tono que usan las plantillas para cada valor del backend. */
 const T_EMB: Record<EstadoEmbarcacion, Tono> = { OPERATIVA: 'ok', EN_MANTENIMIENTO: 'warn', FUERA_DE_SERVICIO: 'err' }
-const T_OP: Record<EstadoOperacion, Tono> = { EN_CURSO: 'info', FINALIZADA: 'ok', SUSPENDIDA: 'err' }
+const T_OP: Record<EstadoOperacion, Tono> = { PROGRAMADO: 'gold', EN_CURSO: 'info', FINALIZADA: 'ok', SUSPENDIDA: 'err' }
 const T_ACT: Record<EstadoActivo, Tono> = { OPERATIVO: 'ok', OPERATIVO_CON_RESTRICCIONES: 'warn', FUERA_DE_SERVICIO: 'err' }
 const T_SEG: Record<EstadoSeguimiento, Tono> = { ABIERTO: 'warn', COMUNICADO: 'info', CERRADO: 'noche' }
 const T_SEV: Record<Severidad, Tono> = { BAJA: 'info', MEDIA: 'warn', ALTA: 'err', CRITICA: 'err' }

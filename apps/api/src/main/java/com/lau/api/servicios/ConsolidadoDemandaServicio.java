@@ -6,6 +6,7 @@ import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.AgrupacionSerie;
 import com.lau.api.dominio.enums.pasajeros.FranjaHoraria;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import com.lau.api.dto.usuario.ConsolidadoDemandaResponse;
@@ -150,6 +151,14 @@ public class ConsolidadoDemandaServicio {
                 """, p, rs -> { porDiscapacidad.put(TipoDiscapacidad.valueOf(rs.getString("k")), rs.getInt("c")); });
         int conDiscapacidad = porDiscapacidad.values().stream().mapToInt(Integer::intValue).sum();
 
+        // ---- Motivo de viaje (los abordajes anteriores a este dato no lo tienen)
+        Map<MotivoViaje, Integer> porMotivoViaje = vacio(MotivoViaje.class);
+        jdbc.query(BASE + """
+                SELECT m.motivo_viaje AS k, SUM(m.cantidad) AS c
+                FROM base b JOIN usuarios_motivo_viaje m ON m.usuario_id = b.id GROUP BY 1
+                """, p, rs -> { porMotivoViaje.put(MotivoViaje.valueOf(rs.getString("k")), rs.getInt("c")); });
+        int sinMotivoViaje = total - porMotivoViaje.values().stream().mapToInt(Integer::intValue).sum();
+
         // ---- Serie de tiempo
         List<Punto> serie = jdbc.query(BASE + """
                 SELECT CAST(date_trunc(:unidad, local) AS date) AS f, SUM(n) AS c, COUNT(DISTINCT operacion_id) AS v
@@ -160,7 +169,7 @@ public class ConsolidadoDemandaServicio {
                 viajes == 0 ? null : BigDecimal.valueOf(total).divide(BigDecimal.valueOf(viajes), 1, RoundingMode.HALF_UP),
                 new Suspendidos(entero(t.get("viajes_susp")), entero(t.get("usuarios_susp"))),
                 porSexo, porGrupo, porOrigen, porDestino, od, porFranja, porHora, serie,
-                entero(t.get("bicicletas")), conDiscapacidad, porDiscapacidad);
+                entero(t.get("bicicletas")), conDiscapacidad, porDiscapacidad, porMotivoViaje, sinMotivoViaje);
     }
 
     private static <K extends Enum<K>> Map<K, Integer> vacio(Class<K> tipo) {

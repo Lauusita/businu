@@ -4,7 +4,6 @@ import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.seguimiento.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -14,7 +13,7 @@ import java.util.UUID;
 
 /** Exactamente uno de embarcadero / ayudaId. */
 public record CrearRegistroInfraestructuraRequest(
-        @PastOrPresent Instant fechaHora,
+        Instant fechaHora,
         Embarcaderos embarcadero,
         UUID ayudaId,
         @NotNull TipoRegistroInfraestructura tipo,

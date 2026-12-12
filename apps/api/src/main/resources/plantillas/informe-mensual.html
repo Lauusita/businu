@@ -86,6 +86,12 @@
       <th class="n" th:text="${fmt.valor(d.demanda.porSexo, 'FEMENINO')}"/><th class="n" th:text="${fmt.valor(d.demanda.porSexo, 'MASCULINO')}"/>
       <th:block th:each="g : ${d.demanda.porGrupoEtario}"><th class="n" th:text="${g.value}"/></th:block></tr>
 </table>
+<table>
+  <tr><th>Motivo de viaje</th><th:block th:each="m : ${d.demanda.porMotivoViaje}"><th class="n" th:text="${m.key.descripcion}"/></th:block>
+      <th class="n" th:if="${d.demanda.sinMotivoViaje > 0}">Sin dato</th></tr>
+  <tr><td>Usuarios</td><th:block th:each="m : ${d.demanda.porMotivoViaje}"><td class="n" th:text="${m.value}"/></th:block>
+      <td class="n" th:if="${d.demanda.sinMotivoViaje > 0}" th:text="${d.demanda.sinMotivoViaje}"/></tr>
+</table>
 <p th:text="'Incluye ' + ${d.demanda.suspendidos.usuarios} + ' usuarios de ' + ${d.demanda.suspendidos.viajes} + ' viaje(s) suspendido(s). Promedio por viaje: ' + ${fmt.numero(d.demanda.promedioPorViaje)} + '.'"/>
 <table>
   <tr><th>Origen</th><th>Destino</th><th class="n">Usuarios</th></tr>
