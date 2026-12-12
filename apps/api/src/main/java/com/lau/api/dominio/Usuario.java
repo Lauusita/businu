@@ -3,6 +3,7 @@ package com.lau.api.dominio;
 import org.hibernate.envers.Audited;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.exceptions.BusinessException;
@@ -59,6 +60,17 @@ public class Usuario extends BaseEntity {
     @MapKeyColumn(name = "grupo_etario", length = 20)
     @Column(name = "cantidad", nullable = false)
     private Map<GrupoEtario, Integer> porGrupoEtario = new EnumMap<>(GrupoEtario.class);
+
+    /**
+     * Motivo de viaje: estudio, trabajo, turismo o movilidad. Suma el total del abordaje; vacío solo en los
+     * abordajes registrados antes de que se pidiera el motivo.
+     */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "usuarios_motivo_viaje", joinColumns = @JoinColumn(name = "usuario_id"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "motivo_viaje", length = 20)
+    @Column(name = "cantidad", nullable = false)
+    private Map<MotivoViaje, Integer> porMotivoViaje = new EnumMap<>(MotivoViaje.class);
 
     /** Destino declarado al abordar. Ej.: {CENTRO_CALLE_22: 8, CENTRO_VERDE: 22}. */
     @ElementCollection(fetch = FetchType.EAGER)
@@ -118,6 +130,10 @@ public class Usuario extends BaseEntity {
         actualizar(porGrupoEtario, grupo, cantidad);
     }
 
+    public void registrarMotivoViaje(MotivoViaje motivo, int cantidad) {
+        actualizar(porMotivoViaje, motivo, cantidad);
+    }
+
     public void registrarDestino(Embarcaderos destino, int cantidad) {
         if (cantidad > 0 && !operacion.esDestinoValido(embarcaderoAbordaje, destino)) {
             throw new BusinessException("Desde " + embarcaderoAbordaje + " no se puede ir a " + destino
@@ -171,6 +187,10 @@ public class Usuario extends BaseEntity {
         return Collections.unmodifiableMap(porGrupoEtario);
     }
 
+    public Map<MotivoViaje, Integer> getPorMotivoViaje() {
+        return Collections.unmodifiableMap(porMotivoViaje);
+    }
+
     public Map<Embarcaderos, Integer> getPorDestino() {
         return Collections.unmodifiableMap(porDestino);
     }
@@ -181,6 +201,9 @@ public class Usuario extends BaseEntity {
         exigirSuma("sexo", porSexo);
         exigirSuma("grupo etario", porGrupoEtario);
         exigirSuma("destino", porDestino);
+        if (!porMotivoViaje.isEmpty()) {      // los abordajes anteriores al motivo de viaje no lo tienen
+            exigirSuma("motivo de viaje", porMotivoViaje);
+        }
         if (totalConDiscapacidad() > usuariosTransportados) {
             throw new BusinessException("Hay " + totalConDiscapacidad() + " usuarios con discapacidad y el abordaje es de "
                     + usuariosTransportados + " (cada persona se cuenta una sola vez)");

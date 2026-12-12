@@ -24,8 +24,8 @@ import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse, VerificacionPrevia } from '../../types/api'
 import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
-  type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
+  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, MOTIVO_VIAJE, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
+  type Embarcaderos, type GrupoEtario, type MotivoViaje, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
 import { decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
@@ -72,7 +72,9 @@ export function DetalleViajePage() {
   const editable = enCurso && puedeEditar
   const desembarcable = enCurso && puedeDesembarcar && paradasIntermedias(op).length > 0
   // Se embarca en el origen y en cualquier parada intermedia, así que no depende de que haya paradas
-  const embarcable = enCurso && puedeEmbarcar
+  // Si el viaje terminó (suspendido o finalizado) sin que la taquilla alcanzara a registrar a todos, aún puede registrarlos
+  const terminado = op.estado === 'SUSPENDIDA' || op.estado === 'FINALIZADA'
+  const embarcable = (enCurso || terminado) && puedeEmbarcar
   const cerrar = () => setDialogo(null)
   const novedadesTexto = textoReal(op.novedades)
   const observaciones = textoReal(op.observaciones)
@@ -87,6 +89,7 @@ export function DetalleViajePage() {
       titulo={`Bitácora ${codigo}`}
       migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' }, { etiqueta: codigo }]}
       descripcion={op.estado === 'EN_CURSO' && !zarpo ? `El viaje zarpa a las ${hora(op.fechaHoraInicio)}: sus opciones se habilitan a esa hora.`
+        : terminado && embarcable ? `Viaje ${op.estado === 'SUSPENDIDA' ? 'suspendido' : 'finalizado'}: si la taquilla no alcanzó a registrar a los pasajeros, aún puede registrarlos con su caracterización.`
         : !enCurso ? 'Consulta de la bitácora registrada · solo lectura.'
         : editable ? 'Viaje en curso: registre las paradas, actualice las novedades y finalícelo al llegar.'
         : 'Viaje en curso: registre a los pasajeros que suben y bajan en cada embarcadero.'}
@@ -380,6 +383,10 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
           <p className="m-0 mt-2 text-[12px] text-texto-2">
             Grupos etarios: {(['PRIMERA_INFANCIA', 'INFANCIA', 'ADOLESCENCIA', 'JUVENTUD', 'ADULTEZ', 'PERSONA_MAYOR'] as GrupoEtario[])
               .map((g) => `${GRUPO_ETARIO_CORTO[g]}: ${datos.reduce((s, u) => s + (u.porGrupoEtario?.[g] ?? 0), 0)}`).join(' · ')}
+          </p>
+          <p className="m-0 mt-1 text-[12px] text-texto-2">
+            Motivo de viaje: {(Object.keys(MOTIVO_VIAJE) as MotivoViaje[])
+              .map((m) => `${MOTIVO_VIAJE[m]}: ${datos.reduce((s, u) => s + (u.porMotivoViaje?.[m] ?? 0), 0)}`).join(' · ')}
           </p>
           <p className="m-0 mt-1 text-[12px] text-texto-2">
             Niños en brazos (no ocupan puesto): {entero(datos.reduce((s, u) => s + (u.enBrazos ?? 0), 0))} ·

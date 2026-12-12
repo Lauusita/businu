@@ -8,6 +8,7 @@ import com.lau.api.dominio.Usuario;
 import com.lau.api.dominio.VerificacionPrevia;
 import com.lau.api.dominio.enums.operacion.*;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import com.lau.api.dominio.enums.personal.Rol;
 import com.lau.api.dominio.enums.personal.TipoIdentificacion;
@@ -233,6 +234,12 @@ public class Bootstrap implements ApplicationRunner {
         u.registrarGrupoEtario(GrupoEtario.ADULTEZ, total - menores - mayores);
 
         porDestino.forEach(u::registrarDestino);   // cantidad 0 se ignora
+
+        int estudio = total / 4;
+        int turismo = total / 10;
+        u.registrarMotivoViaje(MotivoViaje.ESTUDIO, estudio);
+        u.registrarMotivoViaje(MotivoViaje.TURISMO, turismo);
+        u.registrarMotivoViaje(MotivoViaje.TRABAJO, total - estudio - turismo);
     }
 
     private static LocalDate diaHabilAnterior(LocalDate hoy) {

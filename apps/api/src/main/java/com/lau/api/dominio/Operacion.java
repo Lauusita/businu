@@ -497,12 +497,42 @@ public class Operacion extends BaseEntity {
     /** Lo llama el constructor de Usuario: mantiene la lista sincronizada en memoria. */
     void agregarUsuario(Usuario usuario) {
         if (estado == EstadoOperacion.SUSPENDIDA) {
-            throw new BusinessException("No se pueden registrar usuarios en una operación suspendida");
+            exigirAbordajeAntesDeLaSuspension(usuario.getEmbarcaderoAbordaje());
         }
         if (estado == EstadoOperacion.PROGRAMADO) {
             throw new BusinessException("El viaje está programado: los pasajeros se registran cuando la embarcación zarpe");
         }
         usuarios.add(usuario);
+    }
+
+    /**
+     * Viaje suspendido: la taquilla aún puede registrar (con su caracterización completa) a los pasajeros que
+     * no alcanzó a registrar, pero solo en el origen y en las paradas por las que la embarcación alcanzó a
+     * pasar antes de la suspensión. En un viaje finalizado la embarcación hizo todo el recorrido, así que se
+     * admite cualquier embarcadero del recorrido (menos el destino), como mientras estaba en curso.
+     */
+    private void exigirAbordajeAntesDeLaSuspension(Embarcaderos abordaje) {
+        if (!paradaRegistrada(abordaje)) {
+            throw new BusinessException("La embarcación no alcanzó a pasar por " + abordaje.getDescripcion()
+                    + " antes de la suspensión: no se pueden registrar pasajeros que abordaron allí");
+        }
+    }
+
+    /** El viaje ya terminó (suspendido o finalizado): los pasajeros que falten se registran después. */
+    public boolean terminado() {
+        return estado == EstadoOperacion.SUSPENDIDA || estado == EstadoOperacion.FINALIZADA;
+    }
+
+    /**
+     * Hora por defecto de un abordaje registrado después de que el viaje terminó: la salida de ese embarcadero
+     * (o la llegada, o el zarpe), sin pasar de la hora de la suspensión o de la llegada al destino.
+     */
+    public Instant horaDeAbordajeEn(Embarcaderos abordaje) {
+        Instant momento = paradas.stream().filter(p -> p.getEmbarcadero() == abordaje).findFirst()
+                .map(p -> p.getHoraSalida() != null ? p.getHoraSalida()
+                        : p.getHoraLlegada() != null ? p.getHoraLlegada() : fechaHoraInicio)
+                .orElse(fechaHoraInicio);
+        return fechaHoraFin != null && momento.isAfter(fechaHoraFin) ? fechaHoraFin : momento;
     }
 
     /**

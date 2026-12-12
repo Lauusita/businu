@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lau.api.dominio.enums.operacion.Embarcaciones;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import java.time.Instant;
@@ -21,6 +22,7 @@ public record UsuarioResponse(
         int usuariosTransportados,
         Map<Sexo, Integer> porSexo,
         Map<GrupoEtario, Integer> porGrupoEtario,
+        Map<MotivoViaje, Integer> porMotivoViaje,        // vacío en abordajes anteriores al motivo de viaje
         int conBicicleta,
         int enBrazos,                                     // niños hasta 2 años cargados: no ocupan puesto
         Map<TipoDiscapacidad, Integer> porDiscapacidad,   // solo los tipos con usuarios

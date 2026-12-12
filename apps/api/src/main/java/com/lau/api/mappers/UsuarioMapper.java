@@ -3,6 +3,7 @@ package com.lau.api.mappers;
 import com.lau.api.dominio.*;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.Sexo;
 import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dto.usuario.UsuarioRequest;
@@ -32,6 +33,7 @@ public class UsuarioMapper {
                 u.getUsuariosTransportados(),
                 enOrden(Sexo.class, u.getPorSexo()),
                 enOrden(GrupoEtario.class, u.getPorGrupoEtario()),
+                enOrden(MotivoViaje.class, u.getPorMotivoViaje()),
                 u.getConBicicleta(),
                 u.getEnBrazos(),
                 enOrden(TipoDiscapacidad.class, u.getPorDiscapacidad()),
@@ -45,8 +47,10 @@ public class UsuarioMapper {
             Operacion o,
             Personal p
     ) {
-        Instant fecha = r.fechaHora() != null
-                ? r.fechaHora()
+        // Viaje suspendido o finalizado: se registra después, así que «ahora» ya no sirve; por defecto, la salida
+        // de ese embarcadero
+        Instant fecha = r.fechaHora() != null ? r.fechaHora()
+                : o.terminado() ? o.horaDeAbordajeEn(r.embarcaderoAbordaje())
                 : Instant.now();
 
         if (fecha.isBefore(o.getFechaHoraInicio())) {
@@ -91,6 +95,7 @@ public class UsuarioMapper {
         r.porSexo().forEach(u::registrarSexo);
         r.porGrupoEtario().forEach(u::registrarGrupoEtario);
         r.porDestino().forEach(u::registrarDestino);
+        r.porMotivoViaje().forEach(u::registrarMotivoViaje);
         u.registrarBicicletas(r.conBicicleta() == null ? 0 : r.conBicicleta());
         u.registrarEnBrazos(r.enBrazos() == null ? 0 : r.enBrazos());
         if (r.porDiscapacidad() != null) {

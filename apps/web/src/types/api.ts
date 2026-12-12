@@ -7,7 +7,7 @@ import type {
   AgrupacionSerie, AspectoAfectado, CausaSuspension, ColorLuz, ComponenteInfraestructura, CondicionClimatica,
   ConjuntoExportacion, Embarcaciones, Embarcaderos, EntidadCompetente, EstadoActivo, EstadoEmbarcacion, EstadoEnvio,
   EstadoInforme, EstadoNave, EstadoOperacion, EstadoPqrs, EstadoSeguimiento, EstructuraAyuda, FranjaHoraria,
-  FuncionMarca, GrupoEtario, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
+  FuncionMarca, GrupoEtario, MotivoViaje, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
   TipoCombustible, TipoDiscapacidad, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
   TipoReferenciaFalla, TipoRegistroInfraestructura, TipoVinculacion,
 } from './enums'
@@ -385,6 +385,8 @@ export interface UsuarioRequest {
   porSexo: Partial<Record<Sexo, number>>
   porGrupoEtario: Partial<Record<GrupoEtario, number>>
   porDestino: Partial<Record<Embarcaderos, number>>
+  /** Estudio, trabajo, turismo o movilidad: suma el total del abordaje. */
+  porMotivoViaje: Partial<Record<MotivoViaje, number>>
   /** Cuántos suben con bicicleta (apoya bicicletas). No puede superar el total. */
   conBicicleta?: number
   /** Niños de meses hasta 2 años cargados en brazos (de primera infancia): no ocupan puesto. */
@@ -401,6 +403,8 @@ export interface UsuarioResponse {
   usuariosTransportados: number
   porSexo?: Partial<Record<Sexo, number>>
   porGrupoEtario?: Partial<Record<GrupoEtario, number>>
+  /** Vacío en los abordajes registrados antes de que se pidiera el motivo. */
+  porMotivoViaje?: Partial<Record<MotivoViaje, number>>
   conBicicleta?: number
   enBrazos?: number
   porDiscapacidad?: Partial<Record<TipoDiscapacidad, number>>
@@ -435,6 +439,9 @@ export interface ConsolidadoDemanda {
   conBicicleta: number
   conDiscapacidad: number
   porDiscapacidad: Record<TipoDiscapacidad, number>
+  porMotivoViaje?: Record<MotivoViaje, number>
+  /** Usuarios de abordajes registrados antes de que se pidiera el motivo de viaje. */
+  sinMotivoViaje?: number
 }
 
 // ---------- Combustible ----------

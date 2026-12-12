@@ -152,6 +152,17 @@ export const GRUPO_ETARIO: Record<GrupoEtario, string> = {
   PERSONA_MAYOR: '60 años o más',
 }
 /** Discapacidad de quienes abordan (entrada trasera). Cada persona se cuenta una sola vez. */
+/** Motivo de viaje: cada usuario se cuenta una vez, por su motivo principal. */
+export type MotivoViaje = 'ESTUDIO' | 'TRABAJO' | 'TURISMO' | 'MOVILIDAD'
+export const MOTIVO_VIAJE: Record<MotivoViaje, string> = {
+  ESTUDIO: 'Estudio',
+  TRABAJO: 'Trabajo',
+  TURISMO: 'Turismo',
+  MOVILIDAD: 'Movilidad',
+}
+export const MOTIVO_VIAJE_AYUDA: Partial<Record<MotivoViaje, string>> = {
+  MOVILIDAD: 'Solo se desplaza de un lugar a otro (diligencias, visitas, compras…)',
+}
 export type TipoDiscapacidad = 'SILLA_DE_RUEDAS' | 'MOVILIDAD_REDUCIDA' | 'VISUAL' | 'AUDITIVA' | 'INTELECTUAL_PSICOSOCIAL' | 'OTRA'
 export const TIPO_DISCAPACIDAD: Record<TipoDiscapacidad, string> = {
   SILLA_DE_RUEDAS: 'En silla de ruedas',

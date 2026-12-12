@@ -18,8 +18,8 @@ import { EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { usePermiso } from '../../hooks/usePermiso'
 import { usuariosService } from '../../services/modules/usuarios.service'
 import {
-  AGRUPACION, EMBARCACION, EMBARCADERO, EMBARCADEROS, FRANJA, GRUPO_ETARIO, GRUPO_ETARIO_CORTO, SEXO, TIPO_DISCAPACIDAD, opciones,
-  type AgrupacionSerie, type Embarcaciones, type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
+  AGRUPACION, EMBARCACION, EMBARCADERO, EMBARCADEROS, FRANJA, GRUPO_ETARIO, GRUPO_ETARIO_CORTO, MOTIVO_VIAJE, SEXO, TIPO_DISCAPACIDAD, opciones,
+  type AgrupacionSerie, type Embarcaciones, type Embarcaderos, type GrupoEtario, type MotivoViaje, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
 import { decimal, diaMes, entero, fechaHora, fechaLocal, hoyISO, inicioMes, porcentaje } from '../../utils/formato'
 import { BotonExportar } from '../informes/BotonExportar'
@@ -125,6 +125,11 @@ function Caracterizacion() {
                   ) : <p className="m-0 text-[13px] text-texto-2">No se registraron usuarios con discapacidad en el periodo.</p>}
                 </div>
               </Tarjeta>
+              <Tarjeta>
+                <EncabezadoTarjeta titulo="Motivo de viaje" subtitulo="Estudio, trabajo, turismo o movilidad (solo desplazarse de un lugar a otro)" />
+                <BarrasHorizontales items={(Object.keys(MOTIVO_VIAJE) as MotivoViaje[]).map((m, i) => ({ nombre: MOTIVO_VIAJE[m], valor: c.porMotivoViaje?.[m] ?? 0, color: ['#051469', '#0A6EDC', '#EDC92A', '#013996'][i] }))} />
+                {!!c.sinMotivoViaje && <p className="m-0 text-[12.5px] text-texto-2">{entero(c.sinMotivoViaje)} usuario(s) sin motivo: se registraron antes de que se pidiera este dato.</p>}
+              </Tarjeta>
               <div className="grid xl:grid-cols-2 gap-5 items-start">
                 <Tarjeta>
                   <EncabezadoTarjeta titulo="Usuarios por grupo etario" />
@@ -166,6 +171,7 @@ function Caracterizacion() {
             { clave: 'd', titulo: 'Destinos', celda: (u) => Object.entries(u.porDestino ?? {}).filter(([, v]) => v).map(([k, v]) => `${EMBARCADERO[k as Embarcaderos]} (${v})`).join(', ') },
             { clave: 'n', titulo: 'Usuarios', alinear: 'derecha', celda: (u) => <b>{entero(u.usuariosTransportados)}</b> },
             { clave: 's', titulo: 'Sexo', celda: (u) => `M ${u.porSexo?.FEMENINO ?? 0} · H ${u.porSexo?.MASCULINO ?? 0}` },
+            { clave: 'm', titulo: 'Motivo', celda: (u) => Object.entries(u.porMotivoViaje ?? {}).filter(([, v]) => v).map(([k, v]) => `${MOTIVO_VIAJE[k as MotivoViaje]} ${v}`).join(' · ') || '—' },
             { clave: 'b', titulo: 'Bicicleta', alinear: 'derecha', celda: (u) => entero(u.conBicicleta ?? 0) },
             { clave: 'x', titulo: 'Discapacidad', alinear: 'derecha', celda: (u) => entero(u.conDiscapacidad ?? 0) },
             { clave: 'r', titulo: 'Registró', celda: (u) => u.registradoPor ?? '—' },
