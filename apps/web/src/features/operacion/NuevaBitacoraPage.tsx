@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
-import { Check, CircleCheck, Info } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { CalendarClock, Check, CircleCheck, Info } from 'lucide-react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Pagina } from '../../app/layouts/Pagina'
 import { useAuth } from '../../app/providers/auth-context'
 import { Cargando, ErrorCarga, ErrorFormulario } from '../../components/feedback/Estados'
@@ -15,13 +15,14 @@ import { Insignia } from '../../components/ui/Insignia'
 import { Chips, Segmentado } from '../../components/ui/Selecciones'
 import { PasoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { useEmbarcaciones, useMotores, useTripulacionDisponible } from '../../hooks/consultas'
+import { useAhora } from '../../hooks/useAhora'
 import { viajesService } from '../../services/modules/viajes.service'
-import type { CrearOperacionRequest, VerificacionPrevia } from '../../types/api'
+import type { CrearOperacionRequest, OperacionResponse, VerificacionPrevia } from '../../types/api'
 import {
   CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, NIVEL_RIO, ROL, TERMINALES, opciones,
   type CondicionClimatica, type Embarcaderos, type EstadoNave, type NivelRio,
 } from '../../types/enums'
-import { ahoraLocal, decimal, instanteSiCambio, localAInstant } from '../../utils/formato'
+import { ahoraLocal, decimal, fechaHora, instanteSiCambio, localAInstant } from '../../utils/formato'
 import { NovedadesMecanicas } from './NovedadesMecanicas'
 import { aDTO, validarNovedades, type NovedadEditable } from './novedades'
 
@@ -43,9 +44,46 @@ const VERIF_INICIAL: VerificacionPrevia = {
   aceiteMotor: true, combustible: true, sistemaDireccion: true, bombaAchique: true, lucesNavegacion: true, chalecosSalvavidas: true, radioComunicacion: true,
 }
 const SECCIONES = ['Información general', 'Tripulación', 'Recorrido', 'Verificación previa', 'Condiciones de operación'] as const
+/** Al programar solo se asignan la embarcación, la hora y el recorrido (secciones 1 y 3). */
+const SECCIONES_PROGRAMAR = [0, 2]
 
-/** Plantilla 04 · Nueva bitácora de viaje (POST /operaciones). */
+type Modo = 'AHORA' | 'PROGRAMAR'
+
+/**
+ * Plantilla 04 · Nueva bitácora de viaje. Tres usos:
+ * - Zarpe ahora (POST /operaciones): la bitácora completa y el viaje queda en curso.
+ * - Programar (POST /operaciones/programados): solo embarcación, recorrido y hora.
+ * - Iniciar el zarpe de un viaje programado (/viajes/:id/zarpe → POST /operaciones/:id/zarpe): la embarcación
+ *   y el recorrido vienen del viaje; se completa el resto cuando llega la hora.
+ */
 export function NuevaBitacoraPage() {
+  const { id: programadoId } = useParams()
+  const programado = useQuery({
+    queryKey: ['operaciones', programadoId],
+    queryFn: () => viajesService.obtener(programadoId!),
+    enabled: !!programadoId,
+  })
+  if (programadoId && programado.isLoading) return <Pagina titulo="Iniciar zarpe"><Cargando alto={320} /></Pagina>
+  if (programadoId && programado.error) {
+    return <Pagina titulo="Iniciar zarpe"><Tarjeta><ErrorCarga error={programado.error} onReintentar={() => programado.refetch()} /></Tarjeta></Pagina>
+  }
+  if (programado.data && programado.data.estado !== 'PROGRAMADO') {
+    return (
+      <Pagina titulo="Iniciar zarpe" migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' }, { etiqueta: programado.data.codigo }]}>
+        <Alerta tono="info">El viaje {programado.data.codigo} ya zarpó. Sus acciones están en el detalle del viaje.</Alerta>
+      </Pagina>
+    )
+  }
+  return <FormularioBitacora key={programadoId ?? 'nueva'} programado={programado.data} />
+}
+
+/** Recorrido del viaje programado como códigos de embarcadero (la respuesta trae descripciones). */
+const recorridoDe = (op?: OperacionResponse) => {
+  const ruta = op?.ocupacion ?? []
+  return { origen: ruta[0]?.embarcadero, destino: ruta[ruta.length - 1]?.embarcadero }
+}
+
+function FormularioBitacora({ programado }: { programado?: OperacionResponse }) {
   const { usuario } = useAuth()
   const navegar = useNavigate()
   const { avisar } = useAvisos()
@@ -53,12 +91,17 @@ export function NuevaBitacoraPage() {
   const embarcaciones = useEmbarcaciones()
   const tripulacion = useTripulacionDisponible()
 
-  const [embarcacionId, setEmbarcacionId] = useState('')
+  const iniciando = !!programado
+  const ahora = useAhora()
+  const [params] = useSearchParams()
+  const [modo, setModo] = useState<Modo>(params.get('programar') ? 'PROGRAMAR' : 'AHORA')
+  const programando = !iniciando && modo === 'PROGRAMAR'
+  const [embarcacionId, setEmbarcacionId] = useState(programado?.embarcacion.id ?? '')
   const [inicioInicial] = useState(ahoraLocal)
   const [inicio, setInicio] = useState(inicioInicial)
   const [tripulantes, setTripulantes] = useState<string[]>([])
-  const [origen, setOrigen] = useState<Embarcaderos | ''>('')
-  const [destino, setDestino] = useState<Embarcaderos | ''>('')
+  const [origen, setOrigen] = useState<Embarcaderos | ''>(recorridoDe(programado).origen ?? '')
+  const [destino, setDestino] = useState<Embarcaderos | ''>(recorridoDe(programado).destino ?? '')
   const [estadoNave, setEstadoNave] = useState<EstadoNave>('BUENO')
   const [verificacion, setVerificacion] = useState<VerificacionPrevia>(VERIF_INICIAL)
   const [justificacion, setJustificacion] = useState('')
@@ -82,12 +125,17 @@ export function NuevaBitacoraPage() {
     const e: Record<string, string> = {}
     if (!embarcacionId) e.embarcacion = 'Seleccione la embarcación'
     else if (embarcacion && embarcacion.estado !== 'OPERATIVA') e.embarcacion = `La embarcación está ${ESTADO_EMBARCACION[embarcacion.estado].toLowerCase()}`
-    if (inicio && new Date(localAInstant(inicio)) > new Date()) e.inicio = 'La hora de zarpe no puede ser futura'
-    if (operadores < 2) e.tripulacion = 'Se requieren 2 operadores de embarcación'
-    else if (guias < 1) e.tripulacion = 'La tripulación debe incluir un guía de turismo (§7.1.4)'
     if (!origen) e.origen = 'Seleccione el embarcadero de origen'
     if (!destino) e.destino = 'Seleccione el embarcadero de destino'
     if (origen && destino && origen === destino) e.destino = 'El destino debe ser distinto del origen'
+    if (programando) {
+      // Solo se asigna la embarcación, la hora y el recorrido; el resto se registra al zarpar
+      if (!inicio) e.inicio = 'Indique la fecha y hora del viaje'
+      else if (new Date(localAInstant(inicio)) <= new Date()) e.inicio = 'Para programar, la hora debe ser posterior a la actual'
+      return { campos: e, novedades: {} }
+    }
+    if (operadores < 2) e.tripulacion = 'Se requieren 2 operadores de embarcación'
+    else if (guias < 1) e.tripulacion = 'La tripulación debe incluir un guía de turismo (§7.1.4)'
     if (estadoNave === 'MALO') e.estadoNave = 'La embarcación no puede zarpar en estado malo'
     if (!verificacion.chalecosSalvavidas) e.verificacion = 'No es posible zarpar sin los chalecos salvavidas requeridos'
     else if (!todoConforme && !justificacion.trim()) e.justificacion = 'Hay puntos sin cumplir: indique la justificación para zarpar'
@@ -101,9 +149,11 @@ export function NuevaBitacoraPage() {
     const nov = validarNovedades(novedades)
     if (Object.keys(nov).length) e.novedades = 'Revise las novedades mecánicas'
     return { campos: e, novedades: nov }
-  }, [embarcacionId, embarcacion, inicio, operadores, guias, origen, destino, estadoNave, verificacion, todoConforme, justificacion, clima, nivelRio, motores.data, horometros, novedades])
+  }, [programando, embarcacionId, embarcacion, inicio, operadores, guias, origen, destino, estadoNave, verificacion, todoConforme, justificacion, clima, nivelRio, motores.data, horometros, novedades])
   const err = (k: string) => (intentado ? errores.campos[k] : undefined)
 
+  const visibles = programando ? SECCIONES_PROGRAMAR : SECCIONES.map((_, i) => i)
+  const futuro = !programando && !!inicio && new Date(localAInstant(inicio)).getTime() > ahora + 60_000
   const completas = [
     !!embarcacionId && !errores.campos.embarcacion,
     !errores.campos.tripulacion,
@@ -113,11 +163,28 @@ export function NuevaBitacoraPage() {
   ]
 
   const crear = useMutation({
-    mutationFn: (d: CrearOperacionRequest) => viajesService.crear(d),
+    mutationFn: (d: CrearOperacionRequest) => {
+      if (programando) {
+        return viajesService.programar({ embarcacionId: d.embarcacionId, embarcaderoOrigen: d.embarcaderoOrigen,
+          embarcaderoDestino: d.embarcaderoDestino, fechaHoraInicio: localAInstant(inicio) })
+      }
+      if (programado) {
+        return viajesService.iniciarZarpe(programado.id, {
+          fechaHoraInicio: d.fechaHoraInicio, estadoNave: d.estadoNave, verificacion: d.verificacion,
+          justificacionVerificacion: d.justificacionVerificacion, condicionClimatica: d.condicionClimatica,
+          condicionesMecanicas: d.condicionesMecanicas, nivelRio: d.nivelRio, tripulacionIds: d.tripulacionIds,
+          lecturasHorometro: d.lecturasHorometro,
+        })
+      }
+      return viajesService.crear(d)
+    },
     onSuccess: (op) => {
       queryClient.invalidateQueries({ queryKey: ['operaciones'] })
+      queryClient.setQueryData(['operacion', op.id], op)
       queryClient.invalidateQueries({ queryKey: ['personal'] })
-      avisar('Bitácora registrada: el viaje quedó en curso.')
+      avisar(programando
+        ? `Viaje programado para el ${fechaHora(op.fechaHoraInicio)}: los pasajeros y novedades se registran cuando zarpe.`
+        : 'Bitácora registrada: el viaje quedó en curso.')
       navegar(`/viajes/${op.id}`, { replace: true })
     },
   })
@@ -141,39 +208,58 @@ export function NuevaBitacoraPage() {
     })
   }
 
-  if (embarcaciones.isLoading || tripulacion.isLoading) return <Pagina titulo="Nueva bitácora de viaje"><Cargando alto={320} /></Pagina>
+  const titulo = programado ? `Iniciar zarpe · ${programado.codigo}` : programando ? 'Programar viaje' : 'Nueva bitácora de viaje'
+  if (embarcaciones.isLoading || tripulacion.isLoading) return <Pagina titulo={titulo}><Cargando alto={320} /></Pagina>
   if (embarcaciones.error || tripulacion.error) {
-    return <Pagina titulo="Nueva bitácora de viaje"><Tarjeta><ErrorCarga error={embarcaciones.error ?? tripulacion.error} onReintentar={() => { embarcaciones.refetch(); tripulacion.refetch() }} /></Tarjeta></Pagina>
+    return <Pagina titulo={titulo}><Tarjeta><ErrorCarga error={embarcaciones.error ?? tripulacion.error} onReintentar={() => { embarcaciones.refetch(); tripulacion.refetch() }} /></Tarjeta></Pagina>
   }
 
   return (
     <Pagina
-      titulo="Nueva bitácora de viaje"
-      migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' }, { etiqueta: 'Nueva bitácora' }]}
-      descripcion={<>Registra la información del zarpe. Los campos con <span className="text-error">*</span> son obligatorios.</>}
+      titulo={titulo}
+      migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' },
+        programado ? { etiqueta: programado.codigo, a: `/viajes/${programado.id}` } : { etiqueta: programando ? 'Programar viaje' : 'Nueva bitácora' }]}
+      descripcion={programando
+        ? <>Asigne la embarcación, el recorrido y la hora. La tripulación, la verificación previa, los pasajeros y las novedades se registran cuando llegue la hora del zarpe.</>
+        : <>Registra la información del zarpe. Los campos con <span className="text-error">*</span> son obligatorios.</>}
     >
+      {!programado && (
+        <div className="flex flex-wrap items-center gap-3 mb-5">
+          <span className="etiqueta">¿Cuándo zarpa?</span>
+          <Segmentado etiqueta="Cuándo zarpa" valor={modo} onCambio={(m) => { setModo(m); setIntentado(false); if (m === 'AHORA') setInicio(inicioInicial) }}
+            opciones={[{ valor: 'AHORA', etiqueta: 'Zarpa ahora' }, { valor: 'PROGRAMAR', etiqueta: 'Programar viaje' }]} />
+        </div>
+      )}
+      {programado && (
+        <Alerta tono="info" className="mb-5">
+          Viaje programado para {fechaHora(programado.fechaHoraProgramada ?? programado.fechaHoraInicio)}: {EMBARCACION[programado.embarcacion.nombre]},
+          {' '}{programado.embarcaderoOrigen} → {programado.embarcaderoDestino}. Complete la tripulación, la verificación y las condiciones para zarpar.
+        </Alerta>
+      )}
       <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-5 items-start">
         <Tarjeta className="lg:sticky lg:top-[96px]">
           <div>
             <h2 className="m-0 font-titulo text-[16px] font-normal text-noche">Secciones de la bitácora</h2>
-            <p className="m-0 mt-0.5 text-[12px] text-texto-2">{completas.filter(Boolean).length} de {SECCIONES.length} secciones completas</p>
+            <p className="m-0 mt-0.5 text-[12px] text-texto-2">{visibles.filter((i) => completas[i]).length} de {visibles.length} secciones completas</p>
             <div className="h-1.5 mt-2 rounded-full bg-fondo overflow-hidden" aria-hidden>
-              <div className="h-full bg-exito rounded-full transition-all" style={{ width: `${(completas.filter(Boolean).length / SECCIONES.length) * 100}%` }} />
+              <div className="h-full bg-exito rounded-full transition-all" style={{ width: `${(visibles.filter((i) => completas[i]).length / visibles.length) * 100}%` }} />
             </div>
           </div>
           <ol className="m-0 p-0 list-none flex flex-col gap-1">
-            {SECCIONES.map((s, i) => (
+            {SECCIONES.map((s, i) => visibles.includes(i) && (
               <li key={s}>
-                <a href={`#seccion-${i + 1}`} className="flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] no-underline text-negro hover:bg-fondo text-[13.5px]">
+                <a href={`#seccion-${visibles.indexOf(i) + 1}`} className="flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] no-underline text-negro hover:bg-fondo text-[13.5px]">
                   {completas[i]
                     ? <CircleCheck className="size-[22px] text-white fill-exito" aria-label="Completa" />
-                    : <span className="size-[22px] rounded-full border border-borde text-[12px] text-texto-2 flex items-center justify-center">{i + 1}</span>}
+                    : <span className="size-[22px] rounded-full border border-borde text-[12px] text-texto-2 flex items-center justify-center">{visibles.indexOf(i) + 1}</span>}
                   {s}
                 </a>
               </li>
             ))}
           </ol>
-          <Alerta tono="dorado">Se diligencia una bitácora por cada operación realizada. Los pasajeros se registran en taquilla.</Alerta>
+          <Alerta tono="dorado">{programando
+            ? 'El viaje queda programado. Cuando llegue la hora, el operador completa el zarpe desde el detalle del viaje.'
+            : 'Se diligencia una bitácora por cada operación realizada. Los pasajeros se registran en taquilla.'}</Alerta>
         </Tarjeta>
 
         <div className="flex flex-col gap-5 min-w-0">
@@ -181,19 +267,26 @@ export function NuevaBitacoraPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <Campo etiqueta="Embarcación" obligatorio error={err('embarcacion')}>
                 {(p) => (
-                  <Selector {...p} vacio="Seleccione…" value={embarcacionId}
+                  <Selector {...p} vacio="Seleccione…" value={embarcacionId} disabled={iniciando}
                     opciones={(embarcaciones.data ?? []).map((e) => ({ valor: e.id, etiqueta: `${EMBARCACION[e.nombre]}` }))}
                     onChange={(e) => { setEmbarcacionId(e.target.value); setHorometros({}) }} />
                 )}
               </Campo>
-              <Campo etiqueta="Fecha y hora de zarpe" ayuda="Si la deja vacía, se toma la hora actual" error={err('inicio')}>
-                {(p) => <Entrada {...p} type="datetime-local" value={inicio} max={ahoraLocal()} onChange={(e) => setInicio(e.target.value)} />}
+              <Campo etiqueta={programando ? 'Fecha y hora programada' : 'Fecha y hora de zarpe'} obligatorio={programando}
+                ayuda={programando ? 'Hora a la que zarpará la embarcación' : 'Si la deja vacía, se toma la hora actual'} error={err('inicio')}>
+                {(p) => <Entrada {...p} type="datetime-local" value={inicio} min={programando ? ahoraLocal() : undefined} onChange={(e) => setInicio(e.target.value)} />}
               </Campo>
               <Campo etiqueta="Registrado por">{(p) => <Entrada {...p} bloqueado value={usuario?.nombre ?? ''} />}</Campo>
             </div>
+            {futuro && (
+              <Alerta tono="info" titulo="La hora de zarpe es posterior a la actual"
+                accion={!iniciando && <Boton pequeno variante="secundario" icono={<CalendarClock className="size-4" />} onClick={() => setModo('PROGRAMAR')}>Programar</Boton>}>
+                {iniciando ? 'Verifique la hora real de salida.' : 'Si el viaje aún no sale, prográmelo: los pasajeros y las novedades se registran cuando llegue la hora.'}
+              </Alerta>
+            )}
           </Seccion>
 
-          <Seccion n={2} titulo="Personal y tripulación" subtitulo="Operadores de embarcación y guías activos que no están en otro viaje en curso">
+          {!programando && <Seccion n={2} titulo="Personal y tripulación" subtitulo="Operadores de embarcación y guías activos que no están en otro viaje en curso">
             {soyOperador && <Alerta tono="info">Usted queda a bordo automáticamente como operador de embarcación.</Alerta>}
             {!tripulacion.data?.length ? (
               <Alerta tono="aviso">No hay tripulantes disponibles en este momento.</Alerta>
@@ -222,13 +315,13 @@ export function NuevaBitacoraPage() {
               <Insignia tono={guias >= 1 ? 'ok' : 'warn'}>{guias} guía(s)</Insignia>
             </div>
             {err('tripulacion') && <p role="alert" className="m-0 text-[12px] text-error">{err('tripulacion')}</p>}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion n={3} titulo="Recorrido" subtitulo="Las paradas intermedias se registran desde el detalle del viaje">
+          <Seccion n={programando ? 2 : 3} titulo="Recorrido" subtitulo="Las paradas intermedias se registran desde el detalle del viaje">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo etiqueta="Embarcadero de origen" obligatorio error={err('origen')}>
               {(p) => (
-                <Selector {...p} vacio="Seleccione…" value={origen}
+                <Selector {...p} vacio="Seleccione…" value={origen} disabled={iniciando}
                   opciones={TERMINALES.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
                   onChange={(e) => {
                     const o = e.target.value as Embarcaderos
@@ -239,7 +332,7 @@ export function NuevaBitacoraPage() {
             </Campo>
             <Campo etiqueta="Embarcadero de destino" obligatorio error={err('destino')}>
               {(p) => (
-                <Selector {...p} vacio="Seleccione…" value={destino}
+                <Selector {...p} vacio="Seleccione…" value={destino} disabled={iniciando}
                   opciones={TERMINALES.filter((x) => x !== origen).map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))}
                   onChange={(e) => setDestino(e.target.value as Embarcaderos)} />
               )}
@@ -247,7 +340,7 @@ export function NuevaBitacoraPage() {
           </div>
         </Seccion>
 
-          <Seccion n={4} titulo="Verificación previa a la navegación" subtitulo="Estado general de la embarcación y puntos de control antes de zarpar">
+          {!programando && <Seccion n={4} titulo="Verificación previa a la navegación" subtitulo="Estado general de la embarcación y puntos de control antes de zarpar">
             <div className="flex flex-wrap items-center gap-3">
               <span className="etiqueta">Estado general de la embarcación <span className="text-error">*</span></span>
               <Segmentado etiqueta="Estado general" valor={estadoNave} onCambio={setEstadoNave} opciones={opciones(ESTADO_NAVE)} />
@@ -283,9 +376,9 @@ export function NuevaBitacoraPage() {
                 ))}
               </div>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion n={5} titulo="Condiciones de operación" subtitulo="Clima, nivel del río y condiciones mecánicas al zarpar">
+          {!programando && <Seccion n={5} titulo="Condiciones de operación" subtitulo="Clima, nivel del río y condiciones mecánicas al zarpar">
             <div className="flex flex-col gap-2">
               <span className="etiqueta">Condiciones climáticas observadas <span className="text-error">*</span></span>
               <Chips etiqueta="Condición climática" opciones={opciones(CONDICION_CLIMATICA)} valor={clima} onCambio={setClima} />
@@ -301,16 +394,20 @@ export function NuevaBitacoraPage() {
               <NovedadesMecanicas valor={novedades} onCambio={setNovedades} errores={intentado ? errores.novedades : undefined} />
             </div>
             <Alerta tono="info">Los abastecimientos de combustible hechos desde el viaje anterior quedan asociados a esta bitácora automáticamente (R16).</Alerta>
-          </Seccion>
+          </Seccion>}
 
           <Tarjeta className="!flex-row flex-wrap items-center gap-3 sm:sticky sm:bottom-3 z-10 shadow-flotante">
             <p className="m-0 flex-1 min-w-[220px] flex items-start gap-2 text-[12.5px] text-texto-2">
               <Info className="size-4 flex-none mt-px" aria-hidden />
-              Al guardar, el viaje queda en curso. Las paradas, novedades y el cierre se registran desde su detalle.
+              {programando
+                ? 'Al guardar, el viaje queda programado. Se puede cambiar la embarcación o la hora, o cancelarlo, desde su detalle.'
+                : 'Al guardar, el viaje queda en curso. Las paradas, novedades y el cierre se registran desde su detalle.'}
             </p>
             {intentado && Object.keys(errores.campos).length > 0 && <span className="text-[12.5px] text-error font-bold">Revise {Object.keys(errores.campos).length} campo(s)</span>}
-            <Boton variante="fantasma" onClick={() => navegar('/viajes')}>Cancelar</Boton>
-            <Boton variante="institucional" icono={<Check className="size-4" />} cargando={crear.isPending} onClick={guardar}>Guardar bitácora</Boton>
+            <Boton variante="fantasma" onClick={() => navegar(programado ? `/viajes/${programado.id}` : '/viajes')}>Cancelar</Boton>
+            <Boton variante="institucional" icono={programando ? <CalendarClock className="size-4" /> : <Check className="size-4" />} cargando={crear.isPending} onClick={guardar}>
+              {programando ? 'Programar viaje' : programado ? 'Registrar zarpe' : 'Guardar bitácora'}
+            </Boton>
             {crear.error && <div className="basis-full"><ErrorFormulario error={crear.error} /></div>}
           </Tarjeta>
         </div>

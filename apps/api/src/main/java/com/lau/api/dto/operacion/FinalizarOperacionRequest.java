@@ -9,7 +9,6 @@ import java.util.List;
 
 public record FinalizarOperacionRequest(
         @NotNull(message = "La hora de finalización es obligatoria")
-        @PastOrPresent
         Instant fechaHoraFin,
 
         /** Campo heredado (una lectura sin motor). Se recomienda lecturasHorometro. */
@@ -19,6 +18,12 @@ public record FinalizarOperacionRequest(
 
         /** Horómetro de cada motor al llegar (R37). Obligatorio: una lectura por motor. */
         @NotEmpty(message = "Registre la lectura del horómetro de cada motor")
-        List<@Valid LecturaHorometroRequest> lecturasHorometro
+        List<@Valid LecturaHorometroRequest> lecturasHorometro,
+
+        /**
+         * Confirmación de que el viaje salió solo con la tripulación (no llegaron pasajeros). Sin ella no se
+         * finaliza un viaje con 0 usuarios registrados; con ella, solo si de verdad no hay ninguno.
+         */
+        Boolean sinPasajeros
 ) {
 }

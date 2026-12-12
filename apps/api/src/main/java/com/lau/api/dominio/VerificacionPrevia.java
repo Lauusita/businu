@@ -13,25 +13,25 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VerificacionPrevia {
 
-    @Column(name = "verif_aceite_motor", nullable = false)
+    @Column(name = "verif_aceite_motor")
     private boolean aceiteMotor;
 
-    @Column(name = "verif_combustible", nullable = false)
+    @Column(name = "verif_combustible")
     private boolean combustible;
 
-    @Column(name = "verif_sistema_direccion", nullable = false)
+    @Column(name = "verif_sistema_direccion")
     private boolean sistemaDireccion;
 
-    @Column(name = "verif_bomba_achique", nullable = false)
+    @Column(name = "verif_bomba_achique")
     private boolean bombaAchique;
 
-    @Column(name = "verif_luces_navegacion", nullable = false)
+    @Column(name = "verif_luces_navegacion")
     private boolean lucesNavegacion;
 
-    @Column(name = "verif_chalecos_salvavidas", nullable = false)
+    @Column(name = "verif_chalecos_salvavidas")
     private boolean chalecosSalvavidas;
 
-    @Column(name = "verif_radio_comunicacion", nullable = false)
+    @Column(name = "verif_radio_comunicacion")
     private boolean radioComunicacion;
 
     public boolean todoConforme() {

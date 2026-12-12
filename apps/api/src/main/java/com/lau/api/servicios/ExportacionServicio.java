@@ -153,7 +153,7 @@ public class ExportacionServicio {
             FROM operaciones o
             JOIN embarcacion e ON e.id = o.embarcacion_id
             JOIN personal rp ON rp.id = o.registrado_por_id
-            WHERE o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta
+            WHERE o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta AND o.estado <> 'PROGRAMADO'
             ORDER BY o.fecha_hora_inicio
             """;
 
@@ -182,6 +182,7 @@ public class ExportacionServicio {
                 """ + grupos + ",\n" + destinos + """
                 ,
                        u.con_bicicleta AS "Con bicicleta",
+                       u.en_brazos AS "Niños en brazos (no ocupan puesto)",
                 """ + discapacidades + """
                 ,
                        rp.nombres || ' ' || rp.apellidos AS "Registrado por", o.id AS "Id del viaje", u.id AS "Id del registro"

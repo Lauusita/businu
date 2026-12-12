@@ -68,6 +68,13 @@ public class Usuario extends BaseEntity {
     @Column(name = "cantidad", nullable = false)
     private Map<Embarcaderos, Integer> porDestino = new EnumMap<>(Embarcaderos.class);
 
+    /**
+     * Niños de meses hasta 2 años que viajan cargados en brazos. Son usuarios transportados (cuentan en el
+     * total, el sexo, el grupo etario y el destino) pero no ocupan puesto: no cuentan para la capacidad.
+     */
+    @Column(name = "en_brazos", nullable = false)
+    private int enBrazos;
+
     /** Cuántos de los usuarios del abordaje suben con bicicleta (usan el apoya bicicletas). */
     @Column(name = "con_bicicleta", nullable = false)
     private int conBicicleta;
@@ -91,10 +98,6 @@ public class Usuario extends BaseEntity {
                    int usuariosTransportados, Personal registradoPor) {
         if (usuariosTransportados <= 0) {
             throw new BusinessException("Debe haber al menos un usuario");
-        }
-        int capacidad = operacion.getEmbarcacion().getCapacidadPasajeros();
-        if (usuariosTransportados > capacidad) {
-            throw new BusinessException("En un abordaje no pueden subir más de " + capacidad + " usuarios");
         }
         if (!operacion.admiteAbordajeEn(embarcaderoAbordaje)) {
             throw new BusinessException("No se puede abordar en " + embarcaderoAbordaje + " en esta operación");
@@ -135,6 +138,19 @@ public class Usuario extends BaseEntity {
         this.conBicicleta = cantidad;
     }
 
+    /** Niños hasta 2 años cargados en brazos (subconjunto de primera infancia). */
+    public void registrarEnBrazos(int cantidad) {
+        if (cantidad < 0) {
+            throw new BusinessException("La cantidad de niños en brazos no puede ser negativa");
+        }
+        this.enBrazos = cantidad;
+    }
+
+    /** Puestos que ocupa el abordaje: los niños en brazos no ocupan puesto. */
+    public int puestos() {
+        return usuariosTransportados - enBrazos;
+    }
+
     public void registrarDiscapacidad(TipoDiscapacidad tipo, int cantidad) {
         actualizar(porDiscapacidad, tipo, cantidad);
     }
@@ -168,6 +184,15 @@ public class Usuario extends BaseEntity {
         if (totalConDiscapacidad() > usuariosTransportados) {
             throw new BusinessException("Hay " + totalConDiscapacidad() + " usuarios con discapacidad y el abordaje es de "
                     + usuariosTransportados + " (cada persona se cuenta una sola vez)");
+        }
+        int primeraInfancia = porGrupoEtario.getOrDefault(GrupoEtario.PRIMERA_INFANCIA, 0);
+        if (enBrazos > primeraInfancia) {
+            throw new BusinessException("Hay " + enBrazos + " niño(s) en brazos y solo " + primeraInfancia
+                    + " usuario(s) de primera infancia (0 a 5 años) en el abordaje");
+        }
+        if (enBrazos > puestos()) {
+            throw new BusinessException("Cada niño en brazos debe ir cargado por otro pasajero: hay " + enBrazos
+                    + " niño(s) en brazos y " + puestos() + " pasajero(s) que ocupan puesto");
         }
         if (conBicicleta > usuariosTransportados) {
             throw new BusinessException("Hay más usuarios con bicicleta que usuarios en el abordaje");

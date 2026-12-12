@@ -22,6 +22,7 @@ public record UsuarioResponse(
         Map<Sexo, Integer> porSexo,
         Map<GrupoEtario, Integer> porGrupoEtario,
         int conBicicleta,
+        int enBrazos,                                     // niños hasta 2 años cargados: no ocupan puesto
         Map<TipoDiscapacidad, Integer> porDiscapacidad,   // solo los tipos con usuarios
         int conDiscapacidad,
         String registradoPor,

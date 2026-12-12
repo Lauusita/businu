@@ -68,8 +68,9 @@ export const ESTADO_EMBARCACION: Record<EstadoEmbarcacion, string> = {
   FUERA_DE_SERVICIO: 'Fuera de servicio',
 }
 
-export type EstadoOperacion = 'EN_CURSO' | 'FINALIZADA' | 'SUSPENDIDA'
+export type EstadoOperacion = 'PROGRAMADO' | 'EN_CURSO' | 'FINALIZADA' | 'SUSPENDIDA'
 export const ESTADO_OPERACION: Record<EstadoOperacion, string> = {
+  PROGRAMADO: 'Programado',
   EN_CURSO: 'En curso',
   FINALIZADA: 'Finalizada',
   SUSPENDIDA: 'Suspendida',

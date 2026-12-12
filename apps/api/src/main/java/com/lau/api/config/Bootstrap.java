@@ -78,7 +78,7 @@ public class Bootstrap implements ApplicationRunner {
     // ---------------------------------------------------------------- Embarcaciones
 
     private static Embarcacion embarcacion(Embarcaciones nombre, String patente, String serialBabor, String serialEstribor) {
-        Embarcacion e = new Embarcacion(patente, nombre, 38);
+        Embarcacion e = new Embarcacion(patente, nombre, Embarcacion.CAPACIDAD_MAXIMA_PASAJEROS);
         e.setConstructor("COTECMAR");
         e.setAnioConstruccion(2025);
         e.agregarMotor("Mercury", "SEAPRO", serialBabor, 300);

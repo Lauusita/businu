@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record AbastecimientoRequest(
-        @PastOrPresent Instant fechaHora,
+        Instant fechaHora,
         @NotNull UUID embarcacionId,
         @NotNull TipoCombustible tipoCombustible,
         @NotNull @Positive @Digits(integer = 6, fraction = 2) BigDecimal galones,

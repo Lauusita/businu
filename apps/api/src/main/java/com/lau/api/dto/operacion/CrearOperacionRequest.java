@@ -18,7 +18,7 @@ public record CrearOperacionRequest(
         @NotNull UUID embarcacionId,
         @NotNull Embarcaderos embarcaderoOrigen,
         @NotNull Embarcaderos embarcaderoDestino,
-        @PastOrPresent Instant fechaHoraInicio,                 // opcional: si falta, ahora
+        Instant fechaHoraInicio,                 // opcional: si falta, ahora
         @NotNull EstadoNave estadoNave,
         @NotNull @Valid VerificacionPreviaDTO verificacion,
         @Size(max = 1000) String justificacionVerificacion,

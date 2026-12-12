@@ -17,7 +17,7 @@ import {
   type AspectoAfectado, type ComponenteInfraestructura, type Embarcaderos, type EntidadCompetente, type EstadoActivo,
   type Severidad, type TipoRegistroInfraestructura,
 } from '../../types/enums'
-import { ahoraLocal, instanteSiCambio, localAInstant } from '../../utils/formato'
+import { ahoraLocal, instanteSiCambio } from '../../utils/formato'
 
 /**
  * CrearRegistroInfraestructuraRequest (numeral 4.4). Exactamente uno de embarcadero o ayuda; el
@@ -67,7 +67,6 @@ export function FormularioRegistroInfra({ tipoFijo, embarcaderoFijo, ayudaFija, 
   const rutinario = tipo === 'REVISION' || tipo === 'MANTENIMIENTO'
   if (tipo && !rutinario && !aspectos.length) errores.aspectos = 'Indique a qué afecta: operación, navegación, accesibilidad o seguridad'
   if (externa && !entidad) errores.entidad = 'Indique la entidad que debe intervenir'
-  if (fechaHora && new Date(localAInstant(fechaHora)) > new Date()) errores.fecha = 'No puede ser futura'
   const e = (k: string) => (intentado ? errores[k] : undefined)
 
   const m = useMutation({
@@ -123,7 +122,7 @@ export function FormularioRegistroInfra({ tipoFijo, embarcaderoFijo, ayudaFija, 
           {(p) => <Selector {...p} vacio="Seleccione…" opciones={componentes.map((c) => ({ valor: c, etiqueta: COMPONENTE[c].etiqueta }))} value={componente} onChange={(ev) => setComponente(ev.target.value as ComponenteInfraestructura)} />}
         </Campo>
         <Campo etiqueta="Fecha y hora" error={e('fecha')}>
-          {(p) => <Entrada {...p} type="datetime-local" value={fechaHora} max={ahoraLocal()} onChange={(ev) => setFechaHora(ev.target.value)} />}
+          {(p) => <Entrada {...p} type="datetime-local" value={fechaHora} onChange={(ev) => setFechaHora(ev.target.value)} />}
         </Campo>
       </div>
       <div className="flex flex-col gap-1.5">

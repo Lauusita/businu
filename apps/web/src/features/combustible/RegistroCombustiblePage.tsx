@@ -15,7 +15,7 @@ import { useAbiertas, useEmbarcaciones } from '../../hooks/consultas'
 import { combustibleService } from '../../services/modules/combustible.service'
 import type { Soporte } from '../../types/api'
 import { EMBARCACION, TIPO_COMBUSTIBLE, opciones, type TipoCombustible } from '../../types/enums'
-import { ahoraLocal, decimal, fecha, instanteSiCambio, localAInstant, pesos } from '../../utils/formato'
+import { ahoraLocal, decimal, fecha, instanteSiCambio, pesos } from '../../utils/formato'
 
 /** Plantilla 17 · Registrar abastecimiento (POST /abastecimiento). El soporte es obligatorio. */
 export function RegistroCombustiblePage() {
@@ -45,7 +45,6 @@ export function RegistroCombustiblePage() {
   const errores: Record<string, string> = {}
   if (!id) errores.embarcacion = 'Seleccione la embarcación'
   if (enCurso) errores.embarcacion = 'La embarcación tiene un viaje en curso: el abastecimiento se hace sin pasajeros a bordo'
-  if (fechaHora && new Date(localAInstant(fechaHora)) > new Date()) errores.fecha = 'No puede ser futura'
   if (!tipo) errores.tipo = 'Seleccione el tipo de combustible'
   if (!galones || Number(galones) <= 0) errores.galones = 'Debe ser mayor que 0'
   else if (!/^\d{1,6}(\.\d{1,2})?$/.test(galones)) errores.galones = 'Hasta 6 enteros y 2 decimales'
@@ -82,7 +81,7 @@ export function RegistroCombustiblePage() {
             <PasoTarjeta numero={1} titulo="Datos del suministro" subtitulo="Fecha, embarcación y cantidad" />
             <div className="grid gap-4 sm:grid-cols-3">
               <Campo etiqueta="Fecha y hora del suministro" ayuda="Vacía = ahora" error={e('fecha')}>
-                {(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaHora} onChange={(ev) => setFechaHora(ev.target.value)} />}
+                {(p) => <Entrada {...p} type="datetime-local" value={fechaHora} onChange={(ev) => setFechaHora(ev.target.value)} />}
               </Campo>
               <div className="flex flex-col gap-1.5">
                 <span className="etiqueta">Embarcación abastecida <span className="text-error">*</span></span>

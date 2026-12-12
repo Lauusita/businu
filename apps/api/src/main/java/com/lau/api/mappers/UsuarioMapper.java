@@ -33,6 +33,7 @@ public class UsuarioMapper {
                 enOrden(Sexo.class, u.getPorSexo()),
                 enOrden(GrupoEtario.class, u.getPorGrupoEtario()),
                 u.getConBicicleta(),
+                u.getEnBrazos(),
                 enOrden(TipoDiscapacidad.class, u.getPorDiscapacidad()),
                 u.totalConDiscapacidad(),
                 u.getRegistradoPor().nombreCompleto(),
@@ -91,6 +92,7 @@ public class UsuarioMapper {
         r.porGrupoEtario().forEach(u::registrarGrupoEtario);
         r.porDestino().forEach(u::registrarDestino);
         u.registrarBicicletas(r.conBicicleta() == null ? 0 : r.conBicicleta());
+        u.registrarEnBrazos(r.enBrazos() == null ? 0 : r.enBrazos());
         if (r.porDiscapacidad() != null) {
             r.porDiscapacidad().forEach(u::registrarDiscapacidad);
         }

@@ -18,10 +18,11 @@ import { EstadoOperacionInsignia } from '../../components/ui/InsigniasEstado'
 import { Modal } from '../../components/ui/Modal'
 import { Dato, EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { useTripulacionDisponible } from '../../hooks/consultas'
+import { useAhora } from '../../hooks/useAhora'
 import { usePermiso } from '../../hooks/usePermiso'
 import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
-import type { OperacionResponse } from '../../types/api'
+import type { OperacionResponse, VerificacionPrevia } from '../../types/api'
 import {
   CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
   type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
@@ -33,8 +34,9 @@ import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } 
 import { DialogoDesembarque } from './Desembarque'
 import { DialogoEmbarque } from './DialogoEmbarque'
 import { paradasIntermedias, refrescoSiEnCurso } from './desembarque-utils'
+import { ViajeProgramado } from './ViajeProgramado'
 
-const VERIF: { clave: keyof OperacionResponse['verificacion']; etiqueta: string }[] = [
+const VERIF: { clave: keyof VerificacionPrevia; etiqueta: string }[] = [
   { clave: 'aceiteMotor', etiqueta: 'Aceite de motor' },
   { clave: 'combustible', etiqueta: 'Combustible' },
   { clave: 'sistemaDireccion', etiqueta: 'Sistema de dirección' },
@@ -53,6 +55,7 @@ export function DetalleViajePage() {
   const puedeDesembarcar = usePermiso('viajes.desembarcar')
   const puedeEmbarcar = usePermiso('viajes.embarcar')
   const [dialogo, setDialogo] = useState<Dialogo>(null)
+  const ahora = useAhora()
   // En curso se refresca solo: la taquilla ve la parada en cuanto el operador la registra
   const q = useQuery({ queryKey: ['operacion', id], queryFn: () => viajesService.obtener(id), refetchInterval: (c) => refrescoSiEnCurso(c.state.data) })
   const pasajeros = useQuery({ queryKey: ['pasajeros', 'operacion', id], queryFn: () => usuariosService.porOperacion(id),
@@ -61,8 +64,11 @@ export function DetalleViajePage() {
   if (q.isLoading) return <Pagina titulo="Bitácora de viaje"><Cargando alto={320} /></Pagina>
   if (q.error || !q.data) return <Pagina titulo="Bitácora de viaje"><Tarjeta><ErrorCarga error={q.error} onReintentar={() => q.refetch()} /></Tarjeta></Pagina>
   const op = q.data
+  if (op.estado === 'PROGRAMADO') return <ViajeProgramado op={op} />
   const codigo = op.codigo
-  const enCurso = op.estado === 'EN_CURSO'
+  // Las opciones del viaje (pasajeros, paradas, novedades) se abren desde la hora del zarpe
+  const zarpo = new Date(op.fechaHoraInicio).getTime() <= ahora
+  const enCurso = op.estado === 'EN_CURSO' && zarpo
   const editable = enCurso && puedeEditar
   const desembarcable = enCurso && puedeDesembarcar && paradasIntermedias(op).length > 0
   // Se embarca en el origen y en cualquier parada intermedia, así que no depende de que haya paradas
@@ -80,7 +86,8 @@ export function DetalleViajePage() {
     <Pagina
       titulo={`Bitácora ${codigo}`}
       migas={[{ etiqueta: 'Operación' }, { etiqueta: 'Viajes', a: '/viajes' }, { etiqueta: codigo }]}
-      descripcion={!enCurso ? 'Consulta de la bitácora registrada · solo lectura.'
+      descripcion={op.estado === 'EN_CURSO' && !zarpo ? `El viaje zarpa a las ${hora(op.fechaHoraInicio)}: sus opciones se habilitan a esa hora.`
+        : !enCurso ? 'Consulta de la bitácora registrada · solo lectura.'
         : editable ? 'Viaje en curso: registre las paradas, actualice las novedades y finalícelo al llegar.'
         : 'Viaje en curso: registre a los pasajeros que suben y bajan en cada embarcadero.'}
       acciones={
@@ -105,6 +112,7 @@ export function DetalleViajePage() {
             <div className="flex items-center gap-2.5">
               <span className="font-titulo text-[24px] text-noche">{codigo}</span>
               <EstadoOperacionInsignia estado={op.estado} />
+              {op.estado === 'FINALIZADA' && op.totalUsuariosTransportados === 0 && <Insignia tono="info">Sin pasajeros · solo tripulación</Insignia>}
             </div>
             <div className="flex items-center gap-1.5 mt-1 text-[13px] text-texto-2">
               <Ship className="size-4 text-azul" aria-hidden /> <b className="text-negro">{EMBARCACION[op.embarcacion.nombre]}</b> · {fechaLarga(op.fechaHoraInicio)}
@@ -183,11 +191,11 @@ export function DetalleViajePage() {
           </Tarjeta>
 
           <Tarjeta>
-            <EncabezadoTarjeta titulo="Verificación previa a la navegación" icono={<ShieldCheck />} acciones={<Insignia tono={op.estadoNave === 'BUENO' ? 'ok' : 'warn'}>Estado general: {ESTADO_NAVE[op.estadoNave]}</Insignia>} />
+            <EncabezadoTarjeta titulo="Verificación previa a la navegación" icono={<ShieldCheck />} acciones={op.estadoNave && <Insignia tono={op.estadoNave === 'BUENO' ? 'ok' : 'warn'}>Estado general: {ESTADO_NAVE[op.estadoNave]}</Insignia>} />
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
               {VERIF.map((v) => (
-                <span key={v.clave} className={`flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-[13px] ${op.verificacion[v.clave] ? 'bg-exito-suave' : 'bg-advertencia-suave'}`}>
-                  {op.verificacion[v.clave] ? <CircleCheck className="size-4 text-exito flex-none" aria-label="Conforme" /> : <TriangleAlert className="size-4 text-advertencia flex-none" aria-label="Revisar" />}
+                <span key={v.clave} className={`flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-[13px] ${op.verificacion?.[v.clave] ? 'bg-exito-suave' : 'bg-advertencia-suave'}`}>
+                  {op.verificacion?.[v.clave] ? <CircleCheck className="size-4 text-exito flex-none" aria-label="Conforme" /> : <TriangleAlert className="size-4 text-advertencia flex-none" aria-label="Revisar" />}
                   {v.etiqueta}
                 </span>
               ))}
@@ -200,8 +208,8 @@ export function DetalleViajePage() {
           <Tarjeta>
             <EncabezadoTarjeta titulo="Condiciones de operación" icono={<CloudSun />} />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <Dato etiqueta="Clima observado">{CONDICION_CLIMATICA[op.condicionClimatica]}</Dato>
-              <Dato etiqueta="Nivel del río">{NIVEL_RIO[op.nivelRio]}</Dato>
+              <Dato etiqueta="Clima observado">{op.condicionClimatica ? CONDICION_CLIMATICA[op.condicionClimatica] : '—'}</Dato>
+              <Dato etiqueta="Nivel del río">{op.nivelRio ? NIVEL_RIO[op.nivelRio] : '—'}</Dato>
               <Dato etiqueta="Condición mecánica">{op.sinNovedadesMecanicas ? 'Sin novedad' : `${op.condicionesMecanicas.length} novedad(es)`}</Dato>
               <Dato etiqueta="Pasajeros transportados">{entero(op.totalUsuariosTransportados)}</Dato>
             </div>
@@ -351,8 +359,8 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
         <p className="m-0 px-5 pb-5 text-[13px] text-texto-2">Aún no hay usuarios registrados para este viaje.</p>
       ) : (
         <div className="overflow-x-auto px-5 pb-5">
-          <table className="tabla min-w-[780px] border border-borde">
-            <thead><tr><th>Hora</th><th>Abordaje</th><th className="text-right">Usuarios</th><th>Por sexo</th><th>Por destino</th><th className="text-right">Bicicleta</th><th className="text-right">Discapacidad</th><th>Registró</th></tr></thead>
+          <table className="tabla min-w-[860px] border border-borde">
+            <thead><tr><th>Hora</th><th>Abordaje</th><th className="text-right">Usuarios</th><th>Por sexo</th><th>Por destino</th><th className="text-right" title="Niños hasta 2 años cargados: no ocupan puesto">En brazos</th><th className="text-right">Bicicleta</th><th className="text-right">Discapacidad</th><th>Registró</th></tr></thead>
             <tbody>
               {datos.map((u) => (
                 <tr key={u.id}>
@@ -361,6 +369,7 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
                   <td className="text-right font-bold">{entero(u.usuariosTransportados)}</td>
                   <td>{Object.entries(u.porSexo ?? {}).map(([k, v]) => `${SEXO[k as Sexo]}: ${v}`).join(' · ')}</td>
                   <td>{Object.entries(u.porDestino ?? {}).filter(([, v]) => v).map(([k, v]) => `${EMBARCADERO[k as Embarcaderos]}: ${v}`).join(' · ')}</td>
+                  <td className="text-right">{entero(u.enBrazos ?? 0)}</td>
                   <td className="text-right">{entero(u.conBicicleta ?? 0)}</td>
                   <td className="text-right" title={Object.entries(u.porDiscapacidad ?? {}).map(([k, v]) => `${TIPO_DISCAPACIDAD[k as TipoDiscapacidad]}: ${v}`).join(' · ')}>{entero(u.conDiscapacidad ?? 0)}</td>
                   <td>{u.registradoPor ?? '—'}</td>
@@ -373,6 +382,7 @@ function PasajerosRegistrados({ cargando, error, datos }: { cargando: boolean; e
               .map((g) => `${GRUPO_ETARIO_CORTO[g]}: ${datos.reduce((s, u) => s + (u.porGrupoEtario?.[g] ?? 0), 0)}`).join(' · ')}
           </p>
           <p className="m-0 mt-1 text-[12px] text-texto-2">
+            Niños en brazos (no ocupan puesto): {entero(datos.reduce((s, u) => s + (u.enBrazos ?? 0), 0))} ·
             Entrada trasera: {entero(datos.reduce((s, u) => s + (u.conBicicleta ?? 0), 0))} con bicicleta · {entero(datos.reduce((s, u) => s + (u.conDiscapacidad ?? 0), 0))} con discapacidad
             {(Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[])
               .map((t) => [t, datos.reduce((s, u) => s + (u.porDiscapacidad?.[t] ?? 0), 0)] as const)

@@ -44,7 +44,7 @@ export function DialogoSuspenderEmbarcacion({ embarcacionId, nombre, onCerrar }:
         <Campo etiqueta="Autoridad" obligatorio={causa === 'INSTRUCCION_AUTORIDAD'} opcional={causa !== 'INSTRUCCION_AUTORIDAD'} error={intentado ? errores.autoridad : undefined}>
           {(p) => <Entrada {...p} maxLength={150} value={autoridad} onChange={(e) => setAutoridad(e.target.value)} />}
         </Campo>
-        <Campo etiqueta="Desde">{(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={inicio} onChange={(e) => setInicio(e.target.value)} />}</Campo>
+        <Campo etiqueta="Desde">{(p) => <Entrada {...p} type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} />}</Campo>
       </div>
       <Campo etiqueta="Detalle" obligatorio={causa === 'OTRA'} opcional={causa !== 'OTRA'} error={intentado ? errores.detalle : undefined}>
         {(p) => <AreaTexto {...p} maxLength={1000} value={detalle} onChange={(e) => setDetalle(e.target.value)} />}
@@ -74,7 +74,7 @@ export function DialogoLevantarSuspension({ suspension, onCerrar }: { suspension
     <Modal abierto onCerrar={onCerrar} titulo="Levantar suspensión" ancho="sm"
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" disabled={!observacion.trim()} cargando={m.isPending} onClick={() => m.mutate()}>Levantar suspensión</Boton></>}>
       <Campo etiqueta="Por qué se restablece la operación" obligatorio>{(p) => <AreaTexto {...p} maxLength={1000} value={observacion} onChange={(e) => setObservacion(e.target.value)} />}</Campo>
-      <Campo etiqueta="Fecha">{(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fecha} onChange={(e) => setFecha(e.target.value)} />}</Campo>
+      <Campo etiqueta="Fecha">{(p) => <Entrada {...p} type="datetime-local" value={fecha} onChange={(e) => setFecha(e.target.value)} />}</Campo>
       <ErrorFormulario error={m.error} />
     </Modal>
   )

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { CalendarDays, Info, Plus, Ship, X } from 'lucide-react'
+import { CalendarClock, CalendarDays, Info, Plus, Ship, X } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Pagina } from '../../app/layouts/Pagina'
 import { Paginacion } from '../../components/tables/Paginacion'
@@ -23,6 +23,7 @@ const TAMANO = 10
 type Pestana = 'TODOS' | EstadoOperacion
 const PESTANAS: { valor: Pestana; nombre: string }[] = [
   { valor: 'TODOS', nombre: 'Todos' },
+  { valor: 'PROGRAMADO', nombre: 'Programados' },
   { valor: 'EN_CURSO', nombre: 'En curso' },
   { valor: 'FINALIZADA', nombre: 'Finalizados' },
   { valor: 'SUSPENDIDA', nombre: 'Suspendidos' },
@@ -69,7 +70,7 @@ export function ViajesPage() {
     { clave: 'emb', titulo: 'Embarcación', celda: (o) => <span className="inline-flex items-center gap-1.5 font-bold"><Ship className="size-4 text-azul" aria-hidden />{EMBARCACION[o.embarcacion]}</span> },
     { clave: 'origen', titulo: 'Origen', celda: (o) => nombreEmbarcadero(o.embarcaderoOrigen) },
     { clave: 'destino', titulo: 'Destino', celda: (o) => nombreEmbarcadero(o.embarcaderoDestino) },
-    { clave: 'salida', titulo: 'Salida', celda: (o) => hora(o.fechaHoraInicio) },
+    { clave: 'salida', titulo: 'Salida', celda: (o) => (o.estado === 'PROGRAMADO' ? <span title="Hora programada">{hora(o.fechaHoraInicio)} · prog.</span> : hora(o.fechaHoraInicio)) },
     { clave: 'llegada', titulo: 'Llegada', celda: (o) => (o.fechaHoraFin ? hora(o.fechaHoraFin) : '—') },
     { clave: 'pax', titulo: 'Pasaj.', alinear: 'derecha', celda: (o) => entero(o.totalUsuariosTransportados) },
     { clave: 'estado', titulo: 'Estado', celda: (o) => <EstadoOperacionInsignia estado={o.estado} /> },
@@ -86,6 +87,7 @@ export function ViajesPage() {
         <>
           <BotonExportar conjunto="VIAJES" />
           {puedeRegistrar && <Boton variante="secundario" a="/novedades/nueva">Registrar novedad</Boton>}
+          {puedeRegistrar && <Boton variante="secundario" a="/viajes/nuevo?programar=1" icono={<CalendarClock className="size-4" />}>Programar viaje</Boton>}
           {puedeRegistrar && <Boton a="/viajes/nuevo" variante='importante' icono={<Plus className="size-4" />}>Nuevo viaje</Boton>}
         </>
       }
