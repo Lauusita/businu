@@ -1,6 +1,6 @@
 import { api } from '../api/client'
 import type {
-  ActualizarOperacionRequest, CrearOperacionRequest, DesembarqueRequest, FiltroOperaciones, FinalizarOperacionRequest,
+  ActualizarOperacionRequest, CrearOperacionRequest, IniciarZarpeRequest, ProgramarViajeRequest, ReprogramarViajeRequest, DesembarqueRequest, FiltroOperaciones, FinalizarOperacionRequest,
   OperacionResponse, OperacionResumen, Pagina, ParadaRequest, ParametrosPagina, SuspenderOperacionRequest,
 } from '../../types/api'
 import type { Embarcaderos } from '../../types/enums'
@@ -12,6 +12,12 @@ export const viajesService = {
   abiertas: (embarcadero?: Embarcaderos) => api.get<OperacionResumen[]>('/operaciones/abiertas', { embarcadero }),
   obtener: (id: string) => api.get<OperacionResponse>(`/operaciones/${id}`),
   crear: (d: CrearOperacionRequest) => api.post<OperacionResponse>('/operaciones', d),
+  /** Agenda un viaje (embarcación, recorrido y hora). */
+  programar: (d: ProgramarViajeRequest) => api.post<OperacionResponse>('/operaciones/programados', d),
+  reprogramar: (id: string, d: ReprogramarViajeRequest) => api.patch<OperacionResponse>(`/operaciones/${id}/programacion`, d),
+  cancelarProgramacion: (id: string) => api.delete<void>(`/operaciones/${id}/programacion`),
+  /** Llegó la hora del viaje programado: completa el zarpe y queda en curso. */
+  iniciarZarpe: (id: string, d: IniciarZarpeRequest) => api.post<OperacionResponse>(`/operaciones/${id}/zarpe`, d),
   actualizar: (id: string, d: ActualizarOperacionRequest) => api.patch<OperacionResponse>(`/operaciones/${id}`, d),
   agregarTripulante: (id: string, personalId: string) =>
     api.post<OperacionResponse>(`/operaciones/${id}/tripulacion/${personalId}`),

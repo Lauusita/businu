@@ -30,6 +30,9 @@ public class Embarcacion extends BaseEntity {
     @Column(nullable = false, unique = true, length = 60)
     private Embarcaciones nombre;
 
+    /** Puestos autorizados para pasajeros. Los niños cargados en brazos no ocupan puesto. */
+    public static final int CAPACIDAD_MAXIMA_PASAJEROS = 36;
+
     @Column(name = "capacidad_pasajeros", nullable = false)
     private int capacidadPasajeros;
 
@@ -66,6 +69,10 @@ public class Embarcacion extends BaseEntity {
     }
 
     public Embarcacion(String patente, Embarcaciones nombre, int capacidadPasajeros) {
+        if (capacidadPasajeros < 1 || capacidadPasajeros > CAPACIDAD_MAXIMA_PASAJEROS) {
+            throw new com.lau.api.exceptions.BusinessException("La capacidad de pasajeros debe estar entre 1 y "
+                    + CAPACIDAD_MAXIMA_PASAJEROS + " puestos");
+        }
         this.patente = patente;
         this.nombre = nombre;
         this.capacidadPasajeros = capacidadPasajeros;

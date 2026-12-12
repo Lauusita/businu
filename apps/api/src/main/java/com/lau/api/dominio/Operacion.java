@@ -29,6 +29,10 @@ public class Operacion extends BaseEntity {
     public static final String SIN_OBSERVACIONES = "Sin observaciones";
     public static final String NO_APLICA = "No aplica";
 
+    private static final java.time.format.DateTimeFormatter HORA =
+            java.time.format.DateTimeFormatter.ofPattern("d/MM h:mm a", Locale.forLanguageTag("es-CO"))
+                    .withZone(java.time.ZoneId.of("America/Bogota"));
+
     private static final java.time.format.DateTimeFormatter FORMATO_CODIGO =
             java.time.format.DateTimeFormatter.ofPattern("ddMM-HHmm").withZone(java.time.ZoneId.of("America/Bogota"));
 
@@ -65,25 +69,29 @@ public class Operacion extends BaseEntity {
     @Column(name = "fecha_hora_fin")
     private Instant fechaHoraFin;
 
+    /** Hora agendada cuando el viaje se programó con anticipación; null si se registró directamente el zarpe. */
+    @Column(name = "fecha_hora_programada")
+    private Instant fechaHoraProgramada;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EstadoOperacion estado;
 
-    // ---- Antes de zarpar ----
+    // ---- Antes de zarpar (null mientras el viaje está PROGRAMADO) ----
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "estado_nave", nullable = false, length = 10)
+    @Column(name = "estado_nave", length = 10)
     private EstadoNave estadoNave;
 
     @Embedded
     private VerificacionPrevia verificacion;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "condicion_climatica", nullable = false, length = 30)
+    @Column(name = "condicion_climatica", length = 30)
     private CondicionClimatica condicionClimatica;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "nivel_rio", nullable = false, length = 10)
+    @Column(name = "nivel_rio", length = 10)
     private NivelRio nivelRio;
 
     @Column(name = "cargue_combustible", nullable = false)
@@ -151,12 +159,66 @@ public class Operacion extends BaseEntity {
     @JoinColumn(name = "registrado_por_id", nullable = false)
     private Personal registradoPor;
 
+    /** Zarpe registrado directamente (sin programación previa). */
     public Operacion(Embarcacion embarcacion, Embarcaderos origen, Embarcaderos destino, Instant inicio,
                      EstadoNave estadoNave, VerificacionPrevia verificacion, String justificacionVerificacion,
                      CondicionClimatica clima, NivelRio nivelRio, List<NovedadMecanica> condicionesMecanicas,
                      Personal registradoPor) {
-        if (origen == destino) {
+        this(embarcacion, origen, destino, inicio, registradoPor);
+        zarpar(inicio, estadoNave, verificacion, justificacionVerificacion, clima, nivelRio, condicionesMecanicas);
+    }
+
+    private Operacion(Embarcacion embarcacion, Embarcaderos origen, Embarcaderos destino, Instant inicio,
+                      Personal registradoPor) {
+        if (origen == null || destino == null || origen == destino) {
             throw new BusinessException("El embarcadero de origen y el de destino deben ser distintos");
+        }
+        this.embarcacion = embarcacion;
+        this.embarcaderoOrigen = origen;
+        this.embarcaderoDestino = destino;
+        this.fechaHoraInicio = inicio;
+        this.registradoPor = registradoPor;
+        this.cargueCombustible = false;
+    }
+
+    /**
+     * Viaje agendado con anticipación: solo se asigna la embarcación, el recorrido y la hora. Pasajeros,
+     * novedades y tripulación se registran cuando llegue la hora del zarpe ({@link #zarpar}).
+     */
+    public static Operacion programar(Embarcacion embarcacion, Embarcaderos origen, Embarcaderos destino,
+                                      Instant hora, Personal programadoPor) {
+        Operacion op = new Operacion(embarcacion, origen, destino, hora, programadoPor);
+        op.fechaHoraProgramada = hora;
+        op.estado = EstadoOperacion.PROGRAMADO;
+        return op;
+    }
+
+    /** Cambia la embarcación, el recorrido o la hora de un viaje que aún no ha zarpado. Null = sin cambio. */
+    public void reprogramar(Embarcacion embarcacion, Embarcaderos origen, Embarcaderos destino, Instant hora) {
+        exigirProgramado();
+        Embarcaderos o = origen != null ? origen : embarcaderoOrigen;
+        Embarcaderos d = destino != null ? destino : embarcaderoDestino;
+        if (o == d) {
+            throw new BusinessException("El embarcadero de origen y el de destino deben ser distintos");
+        }
+        if (embarcacion != null) this.embarcacion = embarcacion;
+        this.embarcaderoOrigen = o;
+        this.embarcaderoDestino = d;
+        if (hora != null) {
+            this.fechaHoraInicio = hora;
+            this.fechaHoraProgramada = hora;
+        }
+    }
+
+    /**
+     * Abre la bitácora: condiciones antes de zarpar y verificación previa. Para un viaje programado, el
+     * zarpe real puede ser a una hora distinta de la agendada (queda en fechaHoraProgramada).
+     */
+    public void zarpar(Instant inicio, EstadoNave estadoNave, VerificacionPrevia verificacion,
+                       String justificacionVerificacion, CondicionClimatica clima, NivelRio nivelRio,
+                       List<NovedadMecanica> condicionesMecanicas) {
+        if (estado != null && estado != EstadoOperacion.PROGRAMADO) {
+            throw new BusinessException("El viaje ya zarpó: está " + estado.getDescripcion().toLowerCase());
         }
         if (estadoNave == EstadoNave.MALO) {
             throw new BusinessException("La embarcación no puede zarpar en estado MALO");
@@ -170,10 +232,6 @@ public class Operacion extends BaseEntity {
             throw new BusinessException(
                     "Hay puntos de la verificación previa sin cumplir: indique la justificación para zarpar");
         }
-
-        this.embarcacion = embarcacion;
-        this.embarcaderoOrigen = origen;
-        this.embarcaderoDestino = destino;
         this.fechaHoraInicio = inicio;
         this.estadoNave = estadoNave;
         this.verificacion = verificacion;
@@ -182,11 +240,30 @@ public class Operacion extends BaseEntity {
                 : justificacionVerificacion.trim();
         this.condicionClimatica = clima;
         this.nivelRio = nivelRio;
-        this.registradoPor = registradoPor;
         this.estado = EstadoOperacion.EN_CURSO;
+        this.condicionesMecanicas.clear();
         this.condicionesMecanicas.addAll(NovedadMecanica.validar(condicionesMecanicas));
-        this.paradas.add(new Parada(origen, null, inicio));
-        this.cargueCombustible = false;
+        this.paradas.clear();
+        this.paradas.add(new Parada(embarcaderoOrigen, null, inicio));
+    }
+
+    public boolean esProgramado() {
+        return estado == EstadoOperacion.PROGRAMADO;
+    }
+
+    /**
+     * Pasajeros y novedades se registran desde la hora del zarpe: el viaje debe haber zarpado (no estar
+     * programado) y la hora de zarpe no puede ser posterior a ahora.
+     */
+    public void exigirHoraDelZarpe(Instant ahora) {
+        if (estado == EstadoOperacion.PROGRAMADO) {
+            throw new BusinessException("El viaje está programado para las " + HORA.format(fechaHoraInicio)
+                    + ": los pasajeros y las novedades se registran cuando la embarcación zarpe");
+        }
+        if (fechaHoraInicio.isAfter(ahora)) {
+            throw new BusinessException("El viaje zarpa a las " + HORA.format(fechaHoraInicio)
+                    + ": los pasajeros y las novedades se registran a partir de la hora del zarpe");
+        }
     }
 
     /** Actualiza la bitácora mientras el viaje está en curso. Un campo en null no se modifica. */
@@ -274,13 +351,27 @@ public class Operacion extends BaseEntity {
     }
 
     public void finalizar(Instant fin, BigDecimal horometroFinal) {
+        finalizar(fin, horometroFinal, false);
+    }
+
+    /**
+     * @param sinPasajeros confirmación de que el viaje salió solo con la tripulación (no llegaron pasajeros y
+     *                     no se podía retrasar la rotación de embarcaciones). Solo vale si no hay ninguno registrado.
+     */
+    public void finalizar(Instant fin, BigDecimal horometroFinal, boolean sinPasajeros) {
         exigirEnCurso();
         if (!fin.isAfter(ultimoMomentoRegistrado())) {
             throw new BusinessException("La hora de llegada debe ser posterior al zarpe y a la última parada");
         }
         exigirHorometroCompleto();
-        if (totalUsuariosTransportados() == 0) {
-            throw new BusinessException("La cantidad total de usuarios transportados no puede ser igual a 0. Registra los usuarios para poder finalizar.");
+        int pasajeros = totalUsuariosTransportados();
+        if (pasajeros == 0 && !sinPasajeros) {
+            throw new BusinessException("El viaje no tiene usuarios registrados. Regístrelos o confirme que el viaje "
+                    + "salió sin pasajeros (solo con la tripulación) para poder finalizar.");
+        }
+        if (pasajeros > 0 && sinPasajeros) {
+            throw new BusinessException("El viaje tiene " + pasajeros + " usuario(s) registrado(s): no puede finalizarse "
+                    + "como viaje sin pasajeros");
         }
         paradas.add(new Parada(embarcaderoDestino, fin, null));
         this.fechaHoraFin = fin;
@@ -406,9 +497,42 @@ public class Operacion extends BaseEntity {
     /** Lo llama el constructor de Usuario: mantiene la lista sincronizada en memoria. */
     void agregarUsuario(Usuario usuario) {
         if (estado == EstadoOperacion.SUSPENDIDA) {
-            throw new BusinessException("No se pueden registrar usuarios en una operación suspendida");
+            exigirAbordajeAntesDeLaSuspension(usuario.getEmbarcaderoAbordaje());
+        }
+        if (estado == EstadoOperacion.PROGRAMADO) {
+            throw new BusinessException("El viaje está programado: los pasajeros se registran cuando la embarcación zarpe");
         }
         usuarios.add(usuario);
+    }
+
+    /**
+     * Viaje suspendido: la taquilla aún puede registrar (con su caracterización completa) a los pasajeros que
+     * no alcanzó a registrar, pero solo en el origen y en las paradas por las que la embarcación alcanzó a
+     * pasar antes de la suspensión. En un viaje finalizado la embarcación hizo todo el recorrido, así que se
+     * admite cualquier embarcadero del recorrido (menos el destino), como mientras estaba en curso.
+     */
+    private void exigirAbordajeAntesDeLaSuspension(Embarcaderos abordaje) {
+        if (!paradaRegistrada(abordaje)) {
+            throw new BusinessException("La embarcación no alcanzó a pasar por " + abordaje.getDescripcion()
+                    + " antes de la suspensión: no se pueden registrar pasajeros que abordaron allí");
+        }
+    }
+
+    /** El viaje ya terminó (suspendido o finalizado): los pasajeros que falten se registran después. */
+    public boolean terminado() {
+        return estado == EstadoOperacion.SUSPENDIDA || estado == EstadoOperacion.FINALIZADA;
+    }
+
+    /**
+     * Hora por defecto de un abordaje registrado después de que el viaje terminó: la salida de ese embarcadero
+     * (o la llegada, o el zarpe), sin pasar de la hora de la suspensión o de la llegada al destino.
+     */
+    public Instant horaDeAbordajeEn(Embarcaderos abordaje) {
+        Instant momento = paradas.stream().filter(p -> p.getEmbarcadero() == abordaje).findFirst()
+                .map(p -> p.getHoraSalida() != null ? p.getHoraSalida()
+                        : p.getHoraLlegada() != null ? p.getHoraLlegada() : fechaHoraInicio)
+                .orElse(fechaHoraInicio);
+        return fechaHoraFin != null && momento.isAfter(fechaHoraFin) ? fechaHoraFin : momento;
     }
 
     /**
@@ -420,15 +544,16 @@ public class Operacion extends BaseEntity {
     public void validarCapacidad(Usuario nuevo) {
         int capacidad = embarcacion.getCapacidadPasajeros();
         List<Embarcaderos> ruta = recorrido();
-        int[] con = ocupacionPorTramo(null);
-        int[] sin = ocupacionPorTramo(nuevo);
+        int[] con = puestosPorTramo(null);
+        int[] sin = puestosPorTramo(nuevo);
         for (int tramo = 0; tramo < con.length; tramo++) {
             if (con[tramo] > capacidad) {
                 int existentes = sin[tramo];
                 throw new BusinessException("Capacidad excedida al zarpar de " + ruta.get(tramo).getDescripcion()
-                        + ": van " + existentes + " usuarios a bordo y la capacidad de " + embarcacion.getNombre()
+                        + ": van " + existentes + " puestos ocupados y la capacidad de " + embarcacion.getNombre()
                         + " es " + capacidad + ". Pueden abordar como máximo " + Math.max(0, capacidad - existentes)
-                        + " más. Si en esta parada bajaron pasajeros, registre primero el desembarque");
+                        + " más (los niños en brazos no ocupan puesto). Si en esta parada bajaron pasajeros, registre "
+                        + "primero el desembarque");
             }
         }
     }
@@ -458,6 +583,43 @@ public class Operacion extends BaseEntity {
             aBordo[i] = acumulado;
         }
         return aBordo;
+    }
+
+    /**
+     * Niños en brazos a bordo al zarpar de cada embarcadero: los que subieron menos los registrados en
+     * desembarques. Nunca más de la mitad de los que van a bordo (cada uno va cargado por otro pasajero).
+     */
+    public int[] enBrazosPorTramo(Usuario excluir) {
+        List<Embarcaderos> ruta = recorrido();
+        int[] personas = ocupacionPorTramo(excluir);
+        int[] brazos = new int[ruta.size() - 1];
+        int acumulado = 0;
+        for (int i = 0; i < brazos.length; i++) {
+            Embarcaderos parada = ruta.get(i);
+            if (i > 0) {
+                acumulado -= desembarques.stream().filter(d -> d.getEmbarcadero() == parada)
+                        .mapToInt(Desembarque::getEnBrazos).sum();
+            }
+            for (Usuario u : usuarios) {
+                if (u != excluir && u.getEmbarcaderoAbordaje() == parada) {
+                    acumulado += u.getEnBrazos();
+                }
+            }
+            acumulado = Math.max(0, Math.min(acumulado, personas[i] / 2));
+            brazos[i] = acumulado;
+        }
+        return brazos;
+    }
+
+    /** Puestos ocupados al zarpar de cada embarcadero: a bordo menos los niños en brazos. */
+    public int[] puestosPorTramo(Usuario excluir) {
+        int[] personas = ocupacionPorTramo(excluir);
+        int[] brazos = enBrazosPorTramo(excluir);
+        int[] puestos = new int[personas.length];
+        for (int i = 0; i < puestos.length; i++) {
+            puestos[i] = personas[i] - brazos[i];
+        }
+        return puestos;
     }
 
     /** Pasajeros que bajan en una parada intermedia: los registrados o, si no hay registro, los declarados. */
@@ -500,6 +662,12 @@ public class Operacion extends BaseEntity {
      */
     public Desembarque registrarDesembarque(Embarcaderos parada, int cantidad, int conBicicleta, Instant momento,
                                             Personal quien) {
+        return registrarDesembarque(parada, cantidad, conBicicleta, 0, momento, quien);
+    }
+
+    /** @param enBrazos de los que bajan, cuántos son niños cargados en brazos */
+    public Desembarque registrarDesembarque(Embarcaderos parada, int cantidad, int conBicicleta, int enBrazos,
+                                            Instant momento, Personal quien) {
         exigirEnCurso();
         if (!esParadaIntermedia(parada)) {
             throw new BusinessException(parada.getDescripcion() + " no es una parada intermedia de este recorrido; "
@@ -534,7 +702,20 @@ public class Operacion extends BaseEntity {
                     + " bicicleta(s) a bordo" + (bicisBajaron > 0 ? " y ya se registró la bajada de " + bicisBajaron : "")
                     + ". Pueden bajar como máximo " + Math.max(0, bicisVenian - bicisBajaron));
         }
-        Desembarque d = new Desembarque(this, parada, cantidad, conBicicleta, momento, quien);
+        if (enBrazos < 0 || enBrazos > cantidad - enBrazos) {
+            throw new BusinessException("Los niños en brazos que bajan deben ir cargados por otro de los pasajeros "
+                    + "que bajan: como máximo " + (cantidad / 2));
+        }
+        int idx = recorrido().indexOf(parada);
+        int brazosVenian = idx <= 0 ? 0 : enBrazosPorTramo(null)[idx - 1];
+        int brazosBajaron = desembarques.stream().filter(x -> x.getEmbarcadero() == parada)
+                .mapToInt(Desembarque::getEnBrazos).sum();
+        if (brazosBajaron + enBrazos > brazosVenian) {
+            throw new BusinessException("Al llegar a " + parada.getDescripcion() + " venían " + brazosVenian
+                    + " niño(s) en brazos" + (brazosBajaron > 0 ? " y ya se registró la bajada de " + brazosBajaron : "")
+                    + ". Pueden bajar como máximo " + Math.max(0, brazosVenian - brazosBajaron));
+        }
+        Desembarque d = new Desembarque(this, parada, cantidad, conBicicleta, enBrazos, momento, quien);
         desembarques.add(d);
         exigirCapacidadEnTodosLosTramos(d);
         return d;
@@ -608,14 +789,15 @@ public class Operacion extends BaseEntity {
     private void exigirCapacidadEnTodosLosTramos(Desembarque recien) {
         int capacidad = embarcacion.getCapacidadPasajeros();
         List<Embarcaderos> ruta = recorrido();
-        int[] ocupacion = ocupacionPorTramo(null);
+        int[] ocupacion = puestosPorTramo(null);
+        int[] personas = ocupacionPorTramo(null);
         for (int t = 0; t < ocupacion.length; t++) {
-            if (ocupacion[t] > capacidad || ocupacion[t] < 0) {
+            if (ocupacion[t] > capacidad || personas[t] < 0) {
                 if (recien != null) {
                     desembarques.remove(recien);
                 }
                 throw new BusinessException("Al zarpar de " + ruta.get(t).getDescripcion() + " quedarían "
-                        + ocupacion[t] + " pasajeros a bordo y la capacidad de " + embarcacion.getNombre() + " es "
+                        + ocupacion[t] + " puestos ocupados y la capacidad de " + embarcacion.getNombre() + " es "
                         + capacidad + ". Revise los abordajes y desembarques registrados");
             }
         }
@@ -665,8 +847,17 @@ public class Operacion extends BaseEntity {
     }
 
     private void exigirEnCurso() {
+        if (estado == EstadoOperacion.PROGRAMADO) {
+            throw new BusinessException("El viaje está programado y aún no ha zarpado");
+        }
         if (estado != EstadoOperacion.EN_CURSO) {
             throw new BusinessException("La operación ya está " + estado);
+        }
+    }
+
+    private void exigirProgramado() {
+        if (estado != EstadoOperacion.PROGRAMADO) {
+            throw new BusinessException("Solo se puede modificar la programación de un viaje que aún no ha zarpado");
         }
     }
 

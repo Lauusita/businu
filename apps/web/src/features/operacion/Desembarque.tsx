@@ -24,6 +24,15 @@ const maximoDesembarque = (t: OcupacionTramo) => Math.max(0, t.aBordoAlLlegar - 
  * Bicicletas que todavía pueden bajar en la parada: las que venían a bordo (las que quedaron al zarpar
  * del embarcadero anterior) menos las ya registradas en desembarques de esta parada.
  */
+/** Niños en brazos que venían al llegar a la parada, menos los ya registrados en desembarques de ella. */
+const enBrazosDisponibles = (op: OperacionResponse, parada: Embarcaderos) => {
+  const tramos = op.ocupacion ?? []
+  const i = tramos.findIndex((t) => t.embarcadero === parada)
+  if (i < 1) return 0
+  const yaBajaron = (op.desembarques ?? []).filter((d) => d.embarcadero === parada).reduce((s, d) => s + (d.enBrazos ?? 0), 0)
+  return Math.max(0, tramos[i - 1].enBrazosAlZarpar - yaBajaron)
+}
+
 const bicicletasDisponibles = (op: OperacionResponse, parada: Embarcaderos) => {
   const tramos = op.ocupacion ?? []
   const i = tramos.findIndex((t) => t.embarcadero === parada)
@@ -90,13 +99,19 @@ export function FormularioDesembarque({ op, parada, onRegistrado }: { op: Operac
   const bicisABordo = bicicletasDisponibles(op, parada)
   const maximoBicis = Math.min(cantidad, bicisABordo)
   const conBicicleta = Math.min(bicicletas, maximoBicis)
+  // Cada niño en brazos baja cargado por otro de los que bajan
+  const [brazos, setBrazos] = useState(0)
+  const brazosABordo = enBrazosDisponibles(op, parada)
+  const maximoBrazos = Math.min(Math.floor(cantidad / 2), brazosABordo)
+  const enBrazos = Math.min(brazos, maximoBrazos)
   const m = useMutation({
-    mutationFn: () => viajesService.desembarcar(op.id, { embarcadero: parada, cantidad, conBicicleta }),
+    mutationFn: () => viajesService.desembarcar(op.id, { embarcadero: parada, cantidad, conBicicleta, enBrazos }),
     onSuccess: (r) => {
       actualizar(r)
       avisar(`Desembarque registrado: ${entero(cantidad)} pasajero(s)${conBicicleta ? `, ${entero(conBicicleta)} con bicicleta,` : ''} en ${t?.descripcion ?? ''}.`, 'exito')
       setCantidad(0)
       setBicicletas(0)
+      setBrazos(0)
       onRegistrado?.()
     },
   })
@@ -129,6 +144,13 @@ export function FormularioDesembarque({ op, parada, onRegistrado }: { op: Operac
           <p className="m-0 text-[12.5px] text-texto-2">Vienen {entero(bicisABordo)} bicicleta(s) en el apoya bicicletas. Registrarlas libera puestos para las que suben aquí.</p>
         </>
       )}
+      {brazosABordo > 0 && cantidad > 1 && (
+        <>
+          <span className="etiqueta">¿Cuántos de ellos son niños en brazos?</span>
+          <ContadorGrande etiqueta={`Niños en brazos que bajan en ${t.descripcion}`} valor={enBrazos} onCambio={setBrazos} maximo={maximoBrazos} />
+          <p className="m-0 text-[12.5px] text-texto-2">Vienen {entero(brazosABordo)} niño(s) en brazos. No ocupan puesto, así que no liberan cupo.</p>
+        </>
+      )}
       {maximo === 0 && <Alerta tono="aviso">No hay pasajeros a bordo para desembarcar en esta parada.</Alerta>}
       {cantidad > 0 && <p className="m-0 text-[13px] text-texto-2">Seguirán a bordo <b className="text-negro">{entero(Math.max(0, quedan))}</b> antes de que suban los de esta parada.</p>}
       <ErrorFormulario error={m.error} />
@@ -159,6 +181,7 @@ export function ListaDesembarques({ op, parada }: { op: OperacionResponse; parad
           <span className="flex-1 min-w-0">
             <b>{entero(d.cantidad)}</b> bajaron en {d.embarcaderoDescripcion}
             {d.conBicicleta > 0 && <span className="inline-flex items-center gap-1 ml-1.5 text-azul"><Bike className="size-3.5" aria-hidden />{entero(d.conBicicleta)}</span>}
+            {d.enBrazos > 0 && <span className="ml-1.5 text-texto-2">· {entero(d.enBrazos)} en brazos</span>}
             <span className="block text-[12px] text-texto-2 truncate">{hora(d.fechaHora)}{d.registradoPor && ` · ${d.registradoPor}`}</span>
           </span>
           {puede && (
@@ -182,7 +205,7 @@ export function PasoDesembarque({ op, parada }: { op: OperacionResponse; parada:
   const puede = usePermiso('viajes.desembarcar')
   const t = tramoDe(op, parada)
   if (!t?.paradaIntermedia || op.estado !== 'EN_CURSO' || !puede) return null
-  const cupo = Math.max(0, op.capacidadPasajeros - t.aBordoAlZarpar)
+  const cupo = Math.max(0, op.capacidadPasajeros - t.puestosAlZarpar)
   const llego = paradaRegistrada(op, parada)
   return (
     <Tarjeta>
@@ -194,7 +217,7 @@ export function PasoDesembarque({ op, parada }: { op: OperacionResponse; parada:
         <AvisoParadaPendiente descripcion={t.descripcion} />
       )}
       <ListaDesembarques op={op} parada={parada} />
-      <BarraOcupacion aBordo={t.aBordoAlZarpar} capacidad={op.capacidadPasajeros} etiqueta={`A bordo al zarpar · cupo para ${entero(cupo)} más`} />
+      <BarraOcupacion aBordo={t.puestosAlZarpar} capacidad={op.capacidadPasajeros} etiqueta={`Puestos ocupados al zarpar · cupo para ${entero(cupo)} más`} />
       <BarraOcupacion aBordo={t.bicicletasAlZarpar} capacidad={op.capacidadBicicletas}
         etiqueta={`Bicicletas · ${entero(Math.max(0, op.capacidadBicicletas - t.bicicletasAlZarpar))} puesto(s) libre(s)`} />
     </Tarjeta>
@@ -205,11 +228,11 @@ export function PasoDesembarque({ op, parada }: { op: OperacionResponse; parada:
 export function OcupacionViaje({ op, onDesembarcar }: { op: OperacionResponse; onDesembarcar?: () => void }) {
   const tramos = op.ocupacion ?? []
   if (!tramos.length) return null
-  const maximo = Math.max(0, ...tramos.map((t) => t.aBordoAlZarpar))
+  const maximo = Math.max(0, ...tramos.map((t) => t.puestosAlZarpar))
   return (
     <Tarjeta>
       <EncabezadoTarjeta titulo="Ocupación por tramo" icono={<UsersRound />}
-        subtitulo={`Capacidad ${entero(op.capacidadPasajeros)} · máximo a bordo ${entero(maximo)} · apoya bicicletas ${entero(op.capacidadBicicletas)}`}
+        subtitulo={`Capacidad ${entero(op.capacidadPasajeros)} puestos · máximo ocupado ${entero(maximo)} · apoya bicicletas ${entero(op.capacidadBicicletas)}`}
         acciones={onDesembarcar && <Boton variante="suave" pequeno icono={<ArrowDownToLine className="size-3.5" />} onClick={onDesembarcar}>Desembarcar</Boton>} />
       <ol className="m-0 p-0 list-none flex flex-col gap-3">
         {tramos.map((t, i) => {
@@ -235,7 +258,8 @@ export function OcupacionViaje({ op, onDesembarcar }: { op: OperacionResponse; o
                   )}
                 </span>
               </div>
-              {!ultimo && <BarraOcupacion aBordo={t.aBordoAlZarpar} capacidad={op.capacidadPasajeros} etiqueta="A bordo al zarpar" />}
+              {!ultimo && <BarraOcupacion aBordo={t.puestosAlZarpar} capacidad={op.capacidadPasajeros}
+                etiqueta={`Puestos al zarpar${t.enBrazosAlZarpar ? ` · ${t.enBrazosAlZarpar} niño(s) en brazos` : ''}`} />}
               {!ultimo && t.bicicletasAlZarpar > 0 && <BarraOcupacion aBordo={t.bicicletasAlZarpar} capacidad={op.capacidadBicicletas} etiqueta="Bicicletas al zarpar" />}
             </li>
           )

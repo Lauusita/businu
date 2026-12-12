@@ -15,15 +15,16 @@ import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse, UsuarioRequest } from '../../types/api'
 import {
-  EMBARCACION, EMBARCADERO, EMBARCADEROS, GRUPO_ETARIO, TIPO_DISCAPACIDAD, TIPO_DISCAPACIDAD_AYUDA, embarcaderoDesdeDescripcion,
-  type Embarcaderos, type GrupoEtario, type Sexo, type TipoDiscapacidad,
+  EMBARCACION, EMBARCADERO, EMBARCADEROS, GRUPO_ETARIO, MOTIVO_VIAJE, MOTIVO_VIAJE_AYUDA, TIPO_DISCAPACIDAD, TIPO_DISCAPACIDAD_AYUDA, embarcaderoDesdeDescripcion,
+  type Embarcaderos, type GrupoEtario, type MotivoViaje, type Sexo, type TipoDiscapacidad,
 } from '../../types/enums'
-import { ahoraLocal, entero, hora, hoyISO, localAInstant } from '../../utils/formato'
+import { entero, hora, hoyISO, localAInstant } from '../../utils/formato'
 import { Chips } from '../../components/ui/Selecciones'
 import { BarraOcupacion, PasoDesembarque } from '../operacion/Desembarque'
 import { paradaRegistrada, puntoActual, refrescoSiEnCurso } from '../operacion/desembarque-utils'
 
 const GRUPOS = Object.keys(GRUPO_ETARIO) as GrupoEtario[]
+const MOTIVOS = Object.keys(MOTIVO_VIAJE) as MotivoViaje[]
 const DISCAPACIDADES = Object.keys(TIPO_DISCAPACIDAD) as TipoDiscapacidad[]
 type Conteo<K extends string> = Partial<Record<K, number>>
 
@@ -74,8 +75,12 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
   const [abordajeElegido, setAbordaje] = useState<Embarcaderos | ''>('')
   const [operacionElegida, setOperacionId] = useState(viajeFijo?.id ?? '')
   const [fechaHora, setFechaHora] = useState('')
-  // En la bitácora, el embarcadero por defecto es donde está la embarcación ahora (origen o última parada)
-  const abordaje = abordajeElegido || (viajeFijo ? puntoActual(viajeFijo) ?? '' : '')
+  // Viaje suspendido o finalizado: se registran después los pasajeros que no alcanzaron a registrarse
+  const suspendido = viajeFijo?.estado === 'SUSPENDIDA'
+  const terminado = suspendido || viajeFijo?.estado === 'FINALIZADA'
+  // En la bitácora, el embarcadero por defecto es donde está la embarcación ahora (origen o última parada);
+  // en un viaje que ya terminó, el origen
+  const abordaje = abordajeElegido || (viajeFijo ? (terminado ? tramo(viajeFijo)[0] : puntoActual(viajeFijo)) ?? '' : '')
   const abiertas = useAbiertas(viajeFijo ? undefined : abordaje || undefined)
   // Si por ese embarcadero pasa un solo viaje en curso, se toma sin preguntar
   const operacionId = operacionElegida || (!viajeFijo && abordaje && abiertas.data?.length === 1 ? abiertas.data[0].id : '')
@@ -85,13 +90,19 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
   // Tres conteos independientes
   const [porSexo, setPorSexo] = useState<Conteo<Sexo>>({})
   const [porGrupo, setPorGrupo] = useState<Conteo<GrupoEtario>>({})
+  const [porMotivo, setPorMotivo] = useState<Conteo<MotivoViaje>>({})
   const [porDestino, setPorDestino] = useState<Conteo<Embarcaderos>>({})
   // Entrada trasera: subconjuntos del total (no tienen que sumarlo)
   const [conBicicleta, setConBicicleta] = useState(0)
+  // Niños de meses hasta 2 años cargados en brazos: cuentan como usuarios pero no ocupan puesto
+  const [enBrazos, setEnBrazos] = useState(0)
   const [porDiscapacidad, setPorDiscapacidad] = useState<Conteo<TipoDiscapacidad>>({})
 
   // Embarcaderos de abordaje: en la bitácora, el origen y las paradas intermedias (nunca el destino)
-  const abordajes = viajeFijo ? tramo(viajeFijo).slice(0, -1) : EMBARCADEROS
+  // En un viaje suspendido, solo donde la embarcación alcanzó a pasar antes de la suspensión
+  const abordajes = viajeFijo
+    ? tramo(viajeFijo).slice(0, -1).filter((e, i) => !suspendido || i === 0 || paradaRegistrada(viajeFijo, e))
+    : EMBARCADEROS
   // Destinos posibles: los embarcaderos que siguen al abordaje en el sentido del viaje
   const recorrido = op.data ? tramo(op.data) : []
   const posibles = abordaje && recorrido.includes(abordaje) ? recorrido.slice(recorrido.indexOf(abordaje) + 1) : []
@@ -103,6 +114,7 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
   // El total lo da el conteo por sexo; los otros dos deben coincidir con él
   const total = suma(porSexo)
   const totalGrupos = suma(porGrupo)
+  const totalMotivos = suma(porMotivo)
   const bajanAntes = suma(Object.fromEntries(intermedios.map((d) => [d, porDestino[d] ?? 0])))
   const alFinal = Math.max(0, total - bajanAntes)
   const destinos: Conteo<Embarcaderos> = destinoUnico ? { [destinoUnico]: total }
@@ -112,19 +124,26 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
   const totalDiscapacidad = suma(porDiscapacidad)
   // Ocupación al zarpar de este embarcadero (ya descuenta los que bajaron aquí)
   const tramoAbordaje = op.data?.ocupacion?.find((t) => t.embarcadero === abordaje)
-  const cupo = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadPasajeros - tramoAbordaje.aBordoAlZarpar) : undefined
+  const cupo = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadPasajeros - tramoAbordaje.puestosAlZarpar) : undefined
+  // Puestos que ocupa este abordaje: los niños en brazos no ocupan puesto
+  const primeraInfancia = porGrupo.PRIMERA_INFANCIA ?? 0
+  const brazos = Math.min(enBrazos, primeraInfancia)
+  const puestos = total - brazos
+  const errorBrazos = brazos > puestos ? 'Cada niño en brazos debe ir cargado por otro pasajero' : undefined
   // Puestos libres del apoya bicicletas al zarpar de este embarcadero
   const cupoBicis = op.data && tramoAbordaje ? Math.max(0, op.data.capacidadBicicletas - tramoAbordaje.bicicletasAlZarpar) : undefined
   const bicisExcedidas = cupoBicis !== undefined && conBicicleta > cupoBicis
-  const accesoValido = conBicicleta <= total && totalDiscapacidad <= total && !bicisExcedidas
-  const cuadra = total > 0 && totalGrupos === total && totalDestinos === total && accesoValido
+  const accesoValido = conBicicleta <= total && totalDiscapacidad <= total && !bicisExcedidas && !errorBrazos
+  const cuadra = total > 0 && totalGrupos === total && totalMotivos === total && totalDestinos === total && accesoValido
   const intermedia = !!tramoAbordaje?.paradaIntermedia
 
   const limpiar = () => {
     setPorSexo({})
     setPorGrupo({})
+    setPorMotivo({})
     setPorDestino({})
     setConBicicleta(0)
+    setEnBrazos(0)
     setPorDiscapacidad({})
   }
 
@@ -150,7 +169,9 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
       porSexo: sinCeros(porSexo),
       porGrupoEtario: sinCeros(porGrupo),
       porDestino: sinCeros(destinos),
+      porMotivoViaje: sinCeros(porMotivo),
       conBicicleta,
+      enBrazos: brazos,
       porDiscapacidad: sinCeros(porDiscapacidad),
     })
   }
@@ -168,7 +189,7 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
               <div className="flex flex-col gap-1.5">
                 <span className="etiqueta">¿Dónde suben?</span>
                 <Chips etiqueta="Embarcadero de abordaje" valor={abordaje || null}
-                  opciones={abordajes.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] + (e === abordajes[0] || paradaRegistrada(viajeFijo, e) ? '' : ' · llegada pendiente') }))}
+                  opciones={abordajes.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] + (terminado || e === abordajes[0] || paradaRegistrada(viajeFijo, e) ? '' : ' · llegada pendiente') }))}
                   onCambio={(e) => { setAbordaje(e); setPorDestino({}) }} />
               </div>
             ) : (
@@ -193,8 +214,8 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
                 )}
               </Campo>
             )}
-            <Campo etiqueta="Fecha y hora" ayuda="Vacía = ahora">
-              {(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />}
+            <Campo etiqueta="Fecha y hora" ayuda={terminado ? 'Vacía = hora de salida de ese embarcadero' : 'Vacía = ahora'}>
+              {(p) => <Entrada {...p} type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />}
             </Campo>
           </div>
           {!viajeFijo && abiertas.error && <ErrorCarga error={abiertas.error} />}
@@ -204,8 +225,8 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
 
         <Tarjeta>
           <EncabezadoTarjeta titulo={intermedia ? '2 · Usuarios que suben' : 'Usuarios del abordaje'} icono={<UsersRound />}
-            subtitulo="Cuente por separado cuántas mujeres y hombres suben, sus edades y a dónde van. Cada conteo debe sumar el total."
-            acciones={cupo !== undefined && <Insignia tono={total > cupo ? 'err' : cupo === 0 ? 'warn' : 'ok'}>Cupo: {entero(cupo)}</Insignia>} />
+            subtitulo="Cuente por separado cuántas mujeres y hombres suben, sus edades, por qué viajan y a dónde van. Cada conteo debe sumar el total."
+            acciones={cupo !== undefined && <Insignia tono={puestos > cupo ? 'err' : cupo === 0 ? 'warn' : 'ok'}>Cupo: {entero(cupo)} puesto(s)</Insignia>} />
 
           <Bloque titulo="Sexo" detalle={`Total del abordaje: ${entero(total)}`} correcto={total > 0}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -219,6 +240,22 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
             <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
               {GRUPOS.map((g) => (
                 <Contador key={g} etiqueta={GRUPO_ETARIO[g]} valor={porGrupo[g] ?? 0} onCambio={(v) => setPorGrupo((x) => ({ ...x, [g]: v }))} />
+              ))}
+            </div>
+            {primeraInfancia > 0 && (
+              <div className="flex flex-col gap-1.5 rounded-[12px] border border-dashed border-borde px-3.5 py-3">
+                <Contador etiqueta="De ellos, cargados en brazos" ayuda="Niños de meses hasta 2 años: viajan en brazos y no ocupan puesto"
+                  valor={brazos} onCambio={(v) => setEnBrazos(Math.min(v, primeraInfancia))} />
+                {errorBrazos && <p role="alert" className="m-0 text-[12.5px] text-error">{errorBrazos}.</p>}
+              </div>
+            )}
+          </Bloque>
+
+          <Bloque titulo="Motivo de viaje" detalle={`${entero(totalMotivos)} de ${entero(total)}`} correcto={total > 0 && totalMotivos === total}
+            error={total > 0 && totalMotivos > total ? 'Hay más motivos que usuarios' : undefined}>
+            <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+              {MOTIVOS.map((m) => (
+                <Contador key={m} etiqueta={MOTIVO_VIAJE[m]} ayuda={MOTIVO_VIAJE_AYUDA[m]} valor={porMotivo[m] ?? 0} onCambio={(v) => setPorMotivo((x) => ({ ...x, [m]: v }))} />
               ))}
             </div>
           </Bloque>
@@ -279,17 +316,18 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-t border-borde pt-4">
             <span className="text-[14px]">
               Total del abordaje: <b className="font-titulo text-[20px] text-noche align-middle">{entero(total)}</b> usuario(s)
+              {brazos > 0 && <span className="text-texto-2"> · ocupan {entero(puestos)} puesto(s), {entero(brazos)} en brazos</span>}
             </span>
             <div className="flex flex-col-reverse sm:flex-row gap-2 [&>button]:w-full sm:[&>button]:w-auto">
-              <Boton variante="fantasma" icono={<X className="size-4" />} disabled={!total && !totalGrupos && !suma(porDestino) && !conBicicleta && !totalDiscapacidad} onClick={limpiar}>Limpiar</Boton>
+              <Boton variante="fantasma" icono={<X className="size-4" />} disabled={!total && !totalGrupos && !totalMotivos && !suma(porDestino) && !conBicicleta && !enBrazos && !totalDiscapacidad} onClick={limpiar}>Limpiar</Boton>
               <Boton variante="institucional" icono={<Check className="size-4" />} disabled={!listoBase || !cuadra} cargando={registrar.isPending} onClick={enviar}>
                 Registrar abordaje
               </Boton>
             </div>
           </div>
-          {cupo !== undefined && total > cupo && (
+          {cupo !== undefined && puestos > cupo && (
             <p className="m-0 text-[12.5px] text-error text-right">
-              Solo hay cupo para {entero(cupo)}.{intermedia ? ' Si bajaron pasajeros en esta parada, regístrelos arriba primero.' : ''}
+              Solo hay cupo para {entero(cupo)} puesto(s) (los niños en brazos no ocupan puesto).{intermedia ? ' Si bajaron pasajeros en esta parada, regístrelos arriba primero.' : ''}
             </p>
           )}
           {!listoBase && total > 0 && <p className="m-0 text-[12.5px] text-advertencia text-right">Falta seleccionar el embarcadero{viajeFijo ? '' : ' y el viaje'}.</p>}
@@ -318,7 +356,8 @@ export function RegistroUsuarios({ viajeFijo, onRegistrado }: { viajeFijo?: Oper
               </div>
               {tramoAbordaje && tramoAbordaje.embarcadero !== op.data.ocupacion?.at(-1)?.embarcadero && (
                 <>
-                  <BarraOcupacion aBordo={tramoAbordaje.aBordoAlZarpar} capacidad={op.data.capacidadPasajeros} etiqueta={`A bordo al zarpar de ${tramoAbordaje.descripcion}`} />
+                  <BarraOcupacion aBordo={tramoAbordaje.puestosAlZarpar} capacidad={op.data.capacidadPasajeros}
+                    etiqueta={`Puestos ocupados al zarpar de ${tramoAbordaje.descripcion}${tramoAbordaje.enBrazosAlZarpar ? ` · ${tramoAbordaje.enBrazosAlZarpar} en brazos` : ''}`} />
                   <BarraOcupacion aBordo={tramoAbordaje.bicicletasAlZarpar} capacidad={op.data.capacidadBicicletas} etiqueta="Bicicletas en el apoya bicicletas" />
                 </>
               )}

@@ -70,7 +70,6 @@ export function MantenimientoPage() {
   if (!sistema) errores.sistema = 'Seleccione el sistema intervenido'
   if (sistema === 'MOTOR' && !motorId) errores.motor = 'Seleccione el motor intervenido'
   if (!fechaIntervencion) errores.fecha = 'Indique la fecha'
-  else if (new Date(localAInstant(fechaIntervencion)) > new Date()) errores.fecha = 'La fecha no puede ser futura'
   if (!responsableId) errores.responsable = 'Seleccione el responsable'
   if (!descripcion.trim()) errores.descripcion = 'Describa las actividades ejecutadas'
   repuestos.forEach((r, i) => {
@@ -135,7 +134,7 @@ export function MantenimientoPage() {
                 {e('embarcacion') && <p role="alert" className="m-0 text-[12px] text-error">{e('embarcacion')}</p>}
               </div>
               <Campo etiqueta="Fecha de la intervención" obligatorio error={e('fecha')}>
-                {(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaIntervencion} onChange={(ev) => setFechaIntervencion(ev.target.value)} />}
+                {(p) => <Entrada {...p} type="datetime-local" value={fechaIntervencion} onChange={(ev) => setFechaIntervencion(ev.target.value)} />}
               </Campo>
               <Campo etiqueta="Responsable técnico" obligatorio ayuda="Operador de embarcación asignado" error={e('responsable')}>
                 {(p) => (

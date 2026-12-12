@@ -4,6 +4,7 @@ import com.lau.api.config.HorarioOperacion;
 import com.lau.api.dominio.enums.ConjuntoExportacion;
 import com.lau.api.dominio.enums.operacion.Embarcaderos;
 import com.lau.api.dominio.enums.pasajeros.GrupoEtario;
+import com.lau.api.dominio.enums.pasajeros.MotivoViaje;
 import com.lau.api.dominio.enums.pasajeros.TipoDiscapacidad;
 import com.lau.api.dto.combustible.ConsumoPeriodoResponse;
 import com.lau.api.dto.exportacion.Tabla;
@@ -153,7 +154,7 @@ public class ExportacionServicio {
             FROM operaciones o
             JOIN embarcacion e ON e.id = o.embarcacion_id
             JOIN personal rp ON rp.id = o.registrado_por_id
-            WHERE o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta
+            WHERE o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta AND o.estado <> 'PROGRAMADO'
             ORDER BY o.fecha_hora_inicio
             """;
 
@@ -167,6 +168,10 @@ public class ExportacionServicio {
                 .map(t -> "coalesce((SELECT x.cantidad FROM usuarios_discapacidad x WHERE x.usuario_id = u.id AND x.tipo_discapacidad = '"
                         + t.name() + "'), 0) AS \"Discapacidad: " + t.getDescripcion() + "\"")
                 .collect(Collectors.joining(",\n"));
+        String motivos = Arrays.stream(MotivoViaje.values())
+                .map(m -> "coalesce((SELECT m.cantidad FROM usuarios_motivo_viaje m WHERE m.usuario_id = u.id AND m.motivo_viaje = '"
+                        + m.name() + "'), 0) AS \"Motivo: " + m.getDescripcion() + "\"")
+                .collect(Collectors.joining(",\n"));
         String destinos = Arrays.stream(Embarcaderos.values())
                 .map(d -> "coalesce((SELECT d.cantidad FROM usuarios_destino d WHERE d.usuario_id = u.id AND d.embarcadero_destino = '"
                         + d.name() + "'), 0) AS \"Destino " + d.getDescripcion() + "\"")
@@ -179,9 +184,10 @@ public class ExportacionServicio {
                        u.embarcadero_abordaje AS "Embarcadero de abordaje", u.usuarios_transportados AS "Usuarios",
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'FEMENINO'), 0) AS "Mujeres",
                        coalesce((SELECT s.cantidad FROM usuarios_sexo s WHERE s.usuario_id = u.id AND s.sexo = 'MASCULINO'), 0) AS "Hombres",
-                """ + grupos + ",\n" + destinos + """
+                """ + grupos + ",\n" + motivos + ",\n" + destinos + """
                 ,
                        u.con_bicicleta AS "Con bicicleta",
+                       u.en_brazos AS "Niños en brazos (no ocupan puesto)",
                 """ + discapacidades + """
                 ,
                        rp.nombres || ' ' || rp.apellidos AS "Registrado por", o.id AS "Id del viaje", u.id AS "Id del registro"

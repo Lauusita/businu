@@ -4,7 +4,7 @@ import { ErrorFormulario } from '../../components/feedback/Estados'
 import { useAvisos } from '../../components/feedback/avisos-context'
 import { Alerta } from '../../components/ui/Alerta'
 import { Boton } from '../../components/ui/Boton'
-import { AreaTexto, Campo, Entrada, Selector } from '../../components/ui/Campo'
+import { AreaTexto, Campo, Casilla, Entrada, Selector } from '../../components/ui/Campo'
 import { Chips } from '../../components/ui/Selecciones'
 import { Modal } from '../../components/ui/Modal'
 import { useMotores } from '../../hooks/consultas'
@@ -62,21 +62,38 @@ function useLecturas(op: OperacionResponse) {
 export function DialogoFinalizar({ op, abierto, onCerrar }: Props) {
   const [fin, setFin] = useState(ahoraLocal())
   const [intentado, setIntentado] = useState(false)
+  // Sin pasajeros registrados solo se finaliza confirmando que el viaje salió con la tripulación
+  const sinRegistros = op.totalUsuariosTransportados === 0
+  const [sinPasajeros, setSinPasajeros] = useState(false)
   const lect = useLecturas(op)
   const listo = useActualizarViaje(op, onCerrar, 'Viaje finalizado.')
-  const m = useMutation({ mutationFn: () => viajesService.finalizar(op.id, { fechaHoraFin: localAInstant(fin), lecturasHorometro: lect.valores() }), onSuccess: listo })
-  const errorFin = !fin ? 'Indique la hora de llegada' : new Date(localAInstant(fin)) > new Date() ? 'No puede ser futura' : undefined
+  const m = useMutation({
+    mutationFn: () => viajesService.finalizar(op.id, {
+      fechaHoraFin: localAInstant(fin), lecturasHorometro: lect.valores(), sinPasajeros: sinRegistros && sinPasajeros,
+    }),
+    onSuccess: listo,
+  })
+  const errorFin = !fin ? 'Indique la hora de llegada' : undefined
+  const falta = sinRegistros && !sinPasajeros
   const enviar = () => {
     setIntentado(true)
-    if (errorFin || Object.keys(lect.errores).length) return
+    if (errorFin || falta || Object.keys(lect.errores).length) return
     m.mutate()
   }
   return (
     <Modal abierto={abierto} onCerrar={onCerrar} titulo="Finalizar viaje" subtitulo="Registre la llegada al destino y el horómetro de cada motor."
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={enviar}>Finalizar viaje</Boton></>}>
-      {op.totalUsuariosTransportados === 0 && <Alerta tono="aviso">No es posible finalizar el viaje si el recorrido aún no tiene usuarios registrados.</Alerta>}
+      {sinRegistros && (
+        <div className="flex flex-col gap-2.5 rounded-[12px] bg-advertencia-suave px-3.5 py-3">
+          <p className="m-0 text-[13px]">Este viaje no tiene usuarios registrados. Si salió solo con la tripulación, confírmelo para poder finalizarlo.</p>
+          <Casilla checked={sinPasajeros} onChange={(e) => setSinPasajeros(e.target.checked)}
+            etiqueta={<b>El viaje salió sin pasajeros</b>}
+            descripcion="No llegaron pasajeros y la embarcación zarpó solo con la tripulación para no retrasar la rotación." />
+          {intentado && falta && <p role="alert" className="m-0 text-[12.5px] text-error">Confirme que el viaje salió sin pasajeros o registre los usuarios.</p>}
+        </div>
+      )}
       <Campo etiqueta="Hora de llegada" obligatorio error={intentado ? errorFin : undefined}>
-        {(p) => <Entrada {...p} type="datetime-local" value={fin} max={ahoraLocal()} onChange={(e) => setFin(e.target.value)} />}
+        {(p) => <Entrada {...p} type="datetime-local" value={fin} onChange={(e) => setFin(e.target.value)} />}
       </Campo>
       <div className="grid gap-3 sm:grid-cols-2">{lect.campos(intentado)}</div>
       <ErrorFormulario error={m.error} />
@@ -120,7 +137,7 @@ export function DialogoSuspender({ op, abierto, onCerrar }: Props) {
           {(p) => <Entrada {...p} maxLength={150} value={autoridad} onChange={(e) => setAutoridad(e.target.value)} />}
         </Campo>
         <Campo etiqueta="Momento de la suspensión">
-          {(p) => <Entrada {...p} type="datetime-local" value={momento} max={ahoraLocal()} onChange={(e) => setMomento(e.target.value)} />}
+          {(p) => <Entrada {...p} type="datetime-local" value={momento} onChange={(e) => setMomento(e.target.value)} />}
         </Campo>
       </div>
       <Campo etiqueta="Detalle" obligatorio={causa === 'OTRA'} opcional={causa !== 'OTRA'} error={intentado ? errores.detalle : undefined}>
@@ -148,7 +165,6 @@ export function DialogoParada({ op, abierto, onCerrar }: Props) {
   const errores: Record<string, string> = {}
   if (!embarcadero) errores.embarcadero = 'Seleccione el embarcadero'
   if (llegada && salida && salida < llegada) errores.salida = 'La salida debe ser posterior a la llegada'
-  if (salida && new Date(localAInstant(salida)) > new Date()) errores.salida = 'No puede ser futura'
   return (
     <Modal abierto={abierto} onCerrar={onCerrar} titulo="Registrar parada" subtitulo="Hora de ingreso y salida en un embarcadero intermedio. Con la llegada registrada, la taquilla puede desembarcar."
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={() => { setIntentado(true); if (!Object.keys(errores).length) m.mutate() }}>Registrar parada</Boton></>}>
@@ -157,8 +173,8 @@ export function DialogoParada({ op, abierto, onCerrar }: Props) {
         {(p) => <Selector {...p} vacio="Seleccione…" opciones={disponibles.map((e) => ({ valor: e, etiqueta: EMBARCADERO[e] }))} value={embarcadero} onChange={(e) => setEmbarcadero(e.target.value as Embarcaderos)} />}
       </Campo>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Campo etiqueta="Hora de ingreso" obligatorio>{(p) => <Entrada {...p} type="datetime-local" value={llegada} max={ahoraLocal()} onChange={(e) => setLlegada(e.target.value)} />}</Campo>
-        <Campo etiqueta="Hora de salida" obligatorio error={intentado ? errores.salida : undefined}>{(p) => <Entrada {...p} type="datetime-local" value={salida} max={ahoraLocal()} onChange={(e) => setSalida(e.target.value)} />}</Campo>
+        <Campo etiqueta="Hora de ingreso" obligatorio>{(p) => <Entrada {...p} type="datetime-local" value={llegada} onChange={(e) => setLlegada(e.target.value)} />}</Campo>
+        <Campo etiqueta="Hora de salida" obligatorio error={intentado ? errores.salida : undefined}>{(p) => <Entrada {...p} type="datetime-local" value={salida} onChange={(e) => setSalida(e.target.value)} />}</Campo>
       </div>
       <ErrorFormulario error={m.error} />
     </Modal>
@@ -167,8 +183,8 @@ export function DialogoParada({ op, abierto, onCerrar }: Props) {
 
 /** PATCH /operaciones/{id}: clima, nivel del río, condiciones mecánicas, novedades y observaciones. */
 export function DialogoActualizar({ op, abierto, onCerrar }: Props) {
-  const [clima, setClima] = useState<CondicionClimatica>(op.condicionClimatica)
-  const [nivel, setNivel] = useState<NivelRio>(op.nivelRio)
+  const [clima, setClima] = useState<CondicionClimatica>(op.condicionClimatica ?? 'DESPEJADO')
+  const [nivel, setNivel] = useState<NivelRio>(op.nivelRio ?? 'NORMAL')
   const [novedades, setNovedades] = useState<NovedadEditable[]>(() =>
     op.condicionesMecanicas.map((n) => ({ condicion: condicionDesdeDescripcion(n.condicion) ?? 'OTRA', severidad: n.severidad, detalle: n.detalle ?? '' })),
   )

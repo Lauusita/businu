@@ -36,6 +36,10 @@ public class Desembarque extends BaseEntity {
     @Column(name = "con_bicicleta", nullable = false)
     private int conBicicleta;
 
+    /** De los que bajan, cuántos son niños cargados en brazos (no liberan puesto). */
+    @Column(name = "en_brazos", nullable = false)
+    private int enBrazos;
+
     /** Momento de captura en el dispositivo. La hora del servidor queda en creado_en. */
     @Column(name = "fecha_hora", nullable = false)
     private Instant fechaHora;
@@ -44,8 +48,9 @@ public class Desembarque extends BaseEntity {
     @JoinColumn(name = "registrado_por_id", nullable = false)
     private Personal registradoPor;
 
-    Desembarque(Operacion operacion, Embarcaderos embarcadero, int cantidad, int conBicicleta, Instant fechaHora,
-                Personal registradoPor) {
+    Desembarque(Operacion operacion, Embarcaderos embarcadero, int cantidad, int conBicicleta, int enBrazos,
+                Instant fechaHora, Personal registradoPor) {
+        this.enBrazos = enBrazos;
         this.operacion = operacion;
         this.embarcadero = embarcadero;
         this.cantidad = cantidad;

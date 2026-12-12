@@ -18,7 +18,7 @@ public record CrearMantenimientoRequest(
         UUID motorId,                                         // obligatorio si sistema = MOTOR
         @NotNull TipoMantenimiento tipo,
         @NotNull SistemaIntervenido sistema,
-        @NotNull @PastOrPresent Instant fechaIntervencion,
+        @NotNull Instant fechaIntervencion,
         @NotBlank @Size(max = 4000) String descripcionActividades,
         @Size(max = 150) String ejecutadoPor,
         @NotNull UUID responsableId,                          // operador de embarcación asignado

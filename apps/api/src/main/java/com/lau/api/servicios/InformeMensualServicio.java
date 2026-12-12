@@ -142,7 +142,7 @@ public class InformeMensualServicio {
 
     private Viajes viajes(MapSqlParameterSource p) {
         String base = " FROM operaciones o JOIN embarcacion e ON e.id = o.embarcacion_id "
-                + "WHERE o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta ";
+                + "WHERE o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta AND o.estado <> 'PROGRAMADO' ";
         Map<String, Object> t = jdbc.queryForMap("SELECT count(*) AS total, "
                 + "count(*) FILTER (WHERE o.estado = 'FINALIZADA') AS fin, count(*) FILTER (WHERE o.estado = 'SUSPENDIDA') AS susp, "
                 + "count(*) FILTER (WHERE o.estado = 'EN_CURSO') AS curso, "
@@ -176,7 +176,7 @@ public class InformeMensualServicio {
                        CASE WHEN EXISTS (SELECT 1 FROM suspensiones_embarcacion s WHERE s.embarcacion_id = e.id AND s.fecha_fin IS NULL)
                             THEN 'FUERA_DE_SERVICIO' ELSE 'OPERATIVA' END AS est,
                        EXISTS (SELECT 1 FROM suspensiones_embarcacion s WHERE s.embarcacion_id = e.id AND s.fecha_fin IS NULL) AS susp,
-                       (SELECT count(*) FROM operaciones o WHERE o.embarcacion_id = e.id
+                       (SELECT count(*) FROM operaciones o WHERE o.embarcacion_id = e.id AND o.estado <> 'PROGRAMADO'
                           AND o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta) AS viajes,
                        (SELECT count(*) FROM operacion_condiciones_mecanicas c JOIN operaciones o ON o.id = c.operacion_id
                          WHERE o.embarcacion_id = e.id AND o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta) AS nov,

@@ -136,7 +136,7 @@ export function DetalleRegistro({ registro, onCerrar }: { registro: RegistroInfr
             {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(ESTADO_ACTIVO)} value={estadoAlCierre} onChange={(e) => setEstadoAlCierre(e.target.value as EstadoActivo)} />}
           </Campo>
           <Campo etiqueta="Observación de cierre" obligatorio>{(p) => <AreaTexto {...p} maxLength={2000} value={observacion} onChange={(e) => setObservacion(e.target.value)} />}</Campo>
-          <Campo etiqueta="Fecha">{(p) => <Entrada {...p} type="datetime-local" max={ahoraLocal()} value={fechaAccion} onChange={(e) => setFechaAccion(e.target.value)} />}</Campo>
+          <Campo etiqueta="Fecha">{(p) => <Entrada {...p} type="datetime-local" value={fechaAccion} onChange={(e) => setFechaAccion(e.target.value)} />}</Campo>
           <ErrorFormulario error={cerrar.error} />
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 [&>button]:w-full sm:[&>button]:w-auto">
             <Boton variante="fantasma" onClick={() => setAccion(null)}>Cancelar</Boton>
