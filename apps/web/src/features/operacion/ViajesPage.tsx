@@ -65,15 +65,15 @@ export function ViajesPage() {
   })
 
   const columnas: Columna<OperacionResumen>[] = [
+    { clave: 'estado', titulo: 'Estado', celda: (o) => <EstadoOperacionInsignia estado={o.estado} /> },
     { clave: 'id', titulo: 'Viaje', celda: (o) => <span className="font-bold text-azul">{o.codigo}</span> },
-    { clave: 'fecha', titulo: 'Fecha', celda: (o) => fecha(o.fechaHoraInicio) },
     { clave: 'emb', titulo: 'Embarcación', celda: (o) => <span className="inline-flex items-center gap-1.5 font-bold"><Ship className="size-4 text-azul" aria-hidden />{EMBARCACION[o.embarcacion]}</span> },
+    { clave: 'fecha', titulo: 'Fecha', celda: (o) => fecha(o.fechaHoraInicio) },
     { clave: 'origen', titulo: 'Origen', celda: (o) => nombreEmbarcadero(o.embarcaderoOrigen) },
     { clave: 'destino', titulo: 'Destino', celda: (o) => nombreEmbarcadero(o.embarcaderoDestino) },
-    { clave: 'salida', titulo: 'Salida', celda: (o) => (o.estado === 'PROGRAMADO' ? <span title="Hora programada">{hora(o.fechaHoraInicio)} · prog.</span> : hora(o.fechaHoraInicio)) },
+    { clave: 'salida', titulo: 'Salida', celda: (o) => (o.estado === 'PROGRAMADO' ? <span title="Hora programada">{hora(o.fechaHoraInicio)}</span> : hora(o.fechaHoraInicio)) },
     { clave: 'llegada', titulo: 'Llegada', celda: (o) => (o.fechaHoraFin ? hora(o.fechaHoraFin) : '—') },
     { clave: 'pax', titulo: 'Pasaj.', alinear: 'derecha', celda: (o) => entero(o.totalUsuariosTransportados) },
-    { clave: 'estado', titulo: 'Estado', celda: (o) => <EstadoOperacionInsignia estado={o.estado} /> },
   ]
 
   const hayFiltros = Object.values(filtro).some(Boolean)

@@ -19,7 +19,7 @@ import { useAhora } from '../../hooks/useAhora'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { CrearOperacionRequest, OperacionResponse, VerificacionPrevia } from '../../types/api'
 import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, NIVEL_RIO, ROL, TERMINALES, opciones,
+  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, MALAS_CONDICIONES, NIVEL_RIO, ROL, TERMINALES, opciones,
   type CondicionClimatica, type Embarcaderos, type EstadoNave, type NivelRio,
 } from '../../types/enums'
 import { ahoraLocal, decimal, fechaHora, instanteSiCambio, localAInstant } from '../../utils/formato'
@@ -382,6 +382,8 @@ function FormularioBitacora({ programado }: { programado?: OperacionResponse }) 
             <div className="flex flex-col gap-2">
               <span className="etiqueta">Condiciones climáticas observadas <span className="text-error">*</span></span>
               <Chips etiqueta="Condición climática" opciones={opciones(CONDICION_CLIMATICA)} valor={clima} onCambio={setClima} />
+              {MALAS_CONDICIONES.includes(clima as CondicionClimatica) 
+              && (<Alerta tono="dorado">Las condiciones climáticas son desfavorables. Verifique que la embarcación pueda zarpar. En caso de que sea un viaje programado, suspéndalo.</Alerta>)}
               {err('clima') && <p role="alert" className="m-0 text-[12px] text-error">{err('clima')}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-3">

@@ -94,6 +94,8 @@ export const CONDICION_CLIMATICA: Record<CondicionClimatica, string> = {
   VENDAVAL: 'Vendaval',
 }
 
+export const MALAS_CONDICIONES: CondicionClimatica[] = ['LLUVIA_FUERTE', 'TORMENTA_ELECTRICA', 'VIENTO_FUERTE', 'VENDAVAL']
+
 export type CondicionMecanica =
   | 'RUIDO_ANORMAL_MOTOR' | 'SOBRECALENTAMIENTO' | 'VIBRACION' | 'PERDIDA_POTENCIA' | 'FALLA_ARRANQUE'
   | 'FUGA_ACEITE' | 'FUGA_COMBUSTIBLE' | 'FALLA_DIRECCION' | 'GOLPE_HELICE' | 'FALLA_ELECTRICA'
