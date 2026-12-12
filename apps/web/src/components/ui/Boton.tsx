@@ -16,7 +16,7 @@ const VARIANTES: Record<VarianteBoton, string> = {
   suave: 'bg-azul-suave text-azul border-transparent hover:bg-[#dbe9fb]',
   peligro: 'bg-error-suave text-error border-transparent hover:bg-[#f8d6d6]',
   fantasma: 'bg-transparent text-texto-2 border-transparent hover:bg-fondo',
-  importante: 'bg-verde text-noche border-transparent hover:bg-[#a2f086]',
+  importante: 'bg-verde-claro text-noche border-transparent hover:bg-[#a2f086]',
   embarque: 'bg-verde-claro text-[#095430] border-transparent hover:bg-[#a2f086]',
 }
 
