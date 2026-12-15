@@ -1,5 +1,6 @@
 package com.lau.api.dto.embarcacion;
 
+import com.lau.api.dominio.enums.operacion.BandaMotor;
 import com.lau.api.dominio.enums.operacion.Embarcaciones;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -15,6 +16,7 @@ public record EmbarcacionRequest(
         @Valid List<MotorRequest> motores) {
 
     public record MotorRequest(
+            @NotNull BandaMotor banda,
             @NotBlank String marca,
             @NotBlank String modelo,
             @NotBlank String serial,

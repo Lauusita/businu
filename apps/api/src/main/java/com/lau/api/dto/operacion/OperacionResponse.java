@@ -66,7 +66,7 @@ public record OperacionResponse(
 
     public record SuspensionDTO(CausaSuspension causa, String causaDescripcion, String detalle, String autoridad) { }
 
-    public record HorometroDTO(UUID motorId, String serial, BigDecimal lecturaInicial, BigDecimal lecturaFinal,
+    public record HorometroDTO(UUID motorId, BandaMotor banda, String serial, BigDecimal lecturaInicial, BigDecimal lecturaFinal,
                                BigDecimal horas) { }
 
     public record CargueDTO(UUID abastecimientoId, Instant fechaHora, BigDecimal galones, boolean tanqueLleno) { }

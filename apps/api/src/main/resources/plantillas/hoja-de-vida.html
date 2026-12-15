@@ -39,8 +39,8 @@
 
 <h2>Motores</h2>
 <table>
-  <tr><th>Marca</th><th>Modelo</th><th>Serial</th><th class="n">Potencia (HP)</th></tr>
-  <tr th:each="m : ${h.embarcacion.motores}"><td th:text="${m.marca}"/><td th:text="${m.modelo}"/><td th:text="${m.serial}"/><td class="n" th:text="${m.potenciaHp}"/></tr>
+  <tr><th>Banda</th><th>Marca</th><th>Modelo</th><th>Serial</th><th class="n">Potencia (HP)</th></tr>
+  <tr th:each="m : ${h.embarcacion.motores}"><td th:text="${m.banda.descripcion}"/><td th:text="${m.marca}"/><td th:text="${m.modelo}"/><td th:text="${m.serial}"/><td class="n" th:text="${m.potenciaHp}"/></tr>
 </table>
 
 <h2>Resumen</h2>
@@ -57,7 +57,7 @@
   <tr th:each="i : ${h.intervenciones}">
     <td th:text="${fmt.fecha(i.fechaIntervencion)}"/>
     <td th:text="${i.tipo}"/>
-    <td th:text="${i.sistema + (i.motor != null ? ' · ' + i.motor.serial : '')}"/>
+    <td th:text="${i.sistema + (i.motor != null ? ' · motor ' + #strings.toLowerCase(i.motor.banda.descripcion) : '')}"/>
     <td th:text="${i.descripcionActividades + ' (ejecutó: ' + i.ejecutadoPor + '; responsable: ' + i.responsable + ')'}"/>
     <td><span th:if="${i.sinRepuestos}">No aplica</span><div th:each="r : ${i.repuestos}" th:text="${r.item + ' x ' + fmt.numero(r.cantidad) + ' ' + r.unidad}"/></td>
     <td><span th:if="${i.sinNovedades}">Ninguna</span><div th:each="n : ${i.novedades}" th:text="${n.condicion + ' (' + n.severidad + ')'}"/></td>

@@ -68,8 +68,8 @@ public class Bootstrap implements ApplicationRunner {
         if (embarcaciones.count() > 0) {
             return;
         }
-        Embarcacion betanci = embarcacion(Embarcaciones.BETANCI, "1072N79564", "3B601567", "3B612780");
-        Embarcacion yapel = embarcacion(Embarcaciones.YAPEL, "1072N79558", "3B61347", "3B60995");
+        Embarcacion betanci = embarcacion(Embarcaciones.BETANCI, "1072N79564", "3B612780", "3B601567");
+        Embarcacion yapel = embarcacion(Embarcaciones.YAPEL, "1072N79558", "3B60995", "3B616347");
         embarcaciones.saveAll(List.of(betanci, yapel));
 
         crearPersonal();
@@ -82,8 +82,8 @@ public class Bootstrap implements ApplicationRunner {
         Embarcacion e = new Embarcacion(patente, nombre, Embarcacion.CAPACIDAD_MAXIMA_PASAJEROS);
         e.setConstructor("COTECMAR");
         e.setAnioConstruccion(2025);
-        e.agregarMotor("Mercury", "SEAPRO", serialBabor, 300);
-        e.agregarMotor("Mercury", "SEAPRO", serialEstribor, 300);
+        e.agregarMotor(BandaMotor.BABOR, "Mercury", "SEAPRO", serialBabor, 300);
+        e.agregarMotor(BandaMotor.ESTRIBOR, "Mercury", "SEAPRO", serialEstribor, 300);
         return e;
     }
 

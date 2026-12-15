@@ -1,9 +1,12 @@
 package com.lau.api.dominio;
 
 import org.hibernate.envers.Audited;
+import com.lau.api.dominio.enums.operacion.BandaMotor;
 import com.lau.api.exceptions.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -16,20 +19,25 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Motor fuera de borda (Suzuki 200 HP, dos por embarcación). Cada motor lleva su propio
- * horómetro y su propio intervalo de servicio periódico (100 h por defecto).
+ * Motor fuera de borda (dos por embarcación: uno a babor y otro a estribor). Cada motor lleva su
+ * propio horómetro y su propio intervalo de servicio periódico (100 h por defecto). En la interfaz
+ * se identifica por su banda («Motor babor»); el serial solo se muestra donde es pertinente.
  */
 
 @Getter
 @Entity
 @Audited
-@Table(name = "motor")
+@Table(name = "motor", uniqueConstraints = @UniqueConstraint(columnNames = {"embarcacion_id", "banda"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Motor extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "embarcacion_id", nullable = false)
     private Embarcacion embarcacion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private BandaMotor banda;
 
     @Column(nullable = false, length = 40)
     private String marca;
@@ -49,8 +57,9 @@ public class Motor extends BaseEntity {
     @Column(name = "intervalo_servicio_horas", nullable = false)
     private int intervaloServicioHoras;
 
-    Motor(Embarcacion embarcacion, String marca, String modelo, String serial, int potenciaHp) {
+    Motor(Embarcacion embarcacion, BandaMotor banda, String marca, String modelo, String serial, int potenciaHp) {
         this.embarcacion = embarcacion;
+        this.banda = banda;
         this.marca = marca;
         this.modelo = modelo;
         this.serial = serial;
@@ -66,7 +75,7 @@ public class Motor extends BaseEntity {
     public void registrarLectura(BigDecimal lectura) {
         if (lectura.compareTo(horometroActual) < 0) {
             throw new BusinessException("La lectura del horómetro (" + lectura
-                    + ") no puede ser menor que la actual (" + horometroActual + ") del motor " + serial);
+                    + ") no puede ser menor que la actual (" + horometroActual + ") del " + nombre().toLowerCase());
         }
         this.horometroActual = lectura;
     }
@@ -79,6 +88,11 @@ public class Motor extends BaseEntity {
         if (lectura.compareTo(horometroActual) > 0) {
             this.horometroActual = lectura;
         }
+    }
+
+    /** «Motor babor» / «Motor estribor»: como se nombra el motor en mensajes e interfaz. */
+    public String nombre() {
+        return "Motor " + banda.getDescripcion().toLowerCase();
     }
 
     public BigDecimal proximoServicioDesde(BigDecimal horometroServicio) {

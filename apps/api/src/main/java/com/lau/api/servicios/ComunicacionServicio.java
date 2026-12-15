@@ -271,7 +271,7 @@ public class ComunicacionServicio {
             m.append("Embarcación: ").append(nombre).append(" (patente ").append(x.getEmbarcacion().getPatente()).append(")\n");
             m.append("Tipo: ").append(legible(x.getTipo().name())).append('\n');
             m.append("Sistema: ").append(x.getSistema().getDescripcion())
-                    .append(x.getMotor() != null ? " (motor " + x.getMotor().getSerial() + ")" : "").append('\n');
+                    .append(x.getMotor() != null ? " (" + x.getMotor().nombre().toLowerCase() + ")" : "").append('\n');
             m.append("Fecha: ").append(FECHA.format(x.getFechaIntervencion())).append('\n');
             if (!vacio(x.getEjecutadoPor())) m.append("Ejecutó: ").append(x.getEjecutadoPor()).append('\n');
             m.append("\nActividades:\n").append(x.getDescripcionActividades()).append('\n');

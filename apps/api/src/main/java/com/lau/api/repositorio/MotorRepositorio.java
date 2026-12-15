@@ -11,10 +11,10 @@ import java.util.UUID;
 public interface MotorRepositorio extends JpaRepository<Motor, UUID> {
     Motor findByEmbarcacionId(UUID embarcacionId);
     @EntityGraph(attributePaths = "embarcacion")
-    List<Motor> findAllByOrderBySerialAsc();
+    List<Motor> findAllByOrderByEmbarcacionNombreAscBandaAsc();
 
     @EntityGraph(attributePaths = "embarcacion")
-    List<Motor> findByEmbarcacionIdOrderBySerialAsc(UUID embarcacionId);
+    List<Motor> findByEmbarcacionIdOrderByBandaAsc(UUID embarcacionId);
 
     boolean existsBySerial(String serial);
 

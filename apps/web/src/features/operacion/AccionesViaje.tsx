@@ -10,10 +10,7 @@ import { Modal } from '../../components/ui/Modal'
 import { useMotores } from '../../hooks/consultas'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse } from '../../types/api'
-import {
-  CAUSA_SUSPENSION, CONDICION_CLIMATICA, EMBARCADERO, NIVEL_RIO, condicionDesdeDescripcion,
-  opciones, type CausaSuspension, type CondicionClimatica, type Embarcaderos, type NivelRio,
-} from '../../types/enums'
+import { CAUSA_SUSPENSION, CONDICION_CLIMATICA, EMBARCADERO, NIVEL_RIO, condicionDesdeDescripcion, opciones, type CausaSuspension, type CondicionClimatica, type Embarcaderos, type NivelRio, nombreMotor } from '../../types/enums'
 import { ahoraLocal, decimal, instanteSiCambio, localAInstant, textoReal } from '../../utils/formato'
 import { NovedadesMecanicas } from './NovedadesMecanicas'
 import { aDTO, validarNovedades, type NovedadEditable } from './novedades'
@@ -52,7 +49,7 @@ function useLecturas(op: OperacionResponse) {
   )
   const campos = (intentado: boolean) =>
     motores.data?.map((m) => (
-      <Campo key={m.id} etiqueta={`Horómetro · ${m.marca} ${m.serial}`} obligatorio ayuda={`Al zarpar: ${decimal(minimo(m.id))} h`} error={intentado ? errores[m.id] : undefined}>
+      <Campo key={m.id} etiqueta={`Horómetro · ${nombreMotor(m.banda)}`} obligatorio ayuda={`Al zarpar: ${decimal(minimo(m.id))} h`} error={intentado ? errores[m.id] : undefined}>
         {(p) => <Entrada {...p} type="number" min={0} step="0.1" inputMode="decimal" sufijo="h" value={lecturas[m.id] ?? ''} onChange={(e) => setLecturas((l) => ({ ...l, [m.id]: e.target.value }))} />}
       </Campo>
     ))

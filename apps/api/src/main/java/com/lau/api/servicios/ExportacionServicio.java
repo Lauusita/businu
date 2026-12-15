@@ -218,7 +218,7 @@ public class ExportacionServicio {
 
     static final String MANTENIMIENTOS = """
             SELECT to_char(m.fecha_intervencion AT TIME ZONE :zona, 'YYYY-MM-DD') AS "Fecha",
-                   e.nombre AS "Embarcación", mo.serial AS "Motor", m.tipo AS "Tipo", m.sistema AS "Sistema",
+                   e.nombre AS "Embarcación", initcap(mo.banda) AS "Motor", mo.serial AS "Serial del motor", m.tipo AS "Tipo", m.sistema AS "Sistema",
                    m.descripcion_actividades AS "Actividades", m.ejecutado_por AS "Ejecutado por",
                    re.nombres || ' ' || re.apellidos AS "Responsable",
                    (SELECT string_agg(r.item || ' x ' || r.cantidad || ' ' || r.unidad, '; ')

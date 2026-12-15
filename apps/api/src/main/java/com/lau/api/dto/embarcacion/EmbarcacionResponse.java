@@ -1,5 +1,6 @@
 package com.lau.api.dto.embarcacion;
 
+import com.lau.api.dominio.enums.operacion.BandaMotor;
 import com.lau.api.dominio.enums.operacion.Embarcaciones;
 import com.lau.api.dominio.enums.operacion.EstadoEmbarcacion;
 import java.util.List;
@@ -14,5 +15,5 @@ public record EmbarcacionResponse(
         EstadoEmbarcacion estado,
         List<MotorDTO> motores) {
 
-    public record MotorDTO(UUID id, String marca, String modelo, String serial, int potenciaHp) { }
+    public record MotorDTO(UUID id, BandaMotor banda, String marca, String modelo, String serial, int potenciaHp) { }
 }
