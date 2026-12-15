@@ -32,7 +32,7 @@ public class MotorServicio {
     }
 
     public List<MotorResponse> listar() {
-        return mapper.toResponse(repositorio.findAllByOrderBySerialAsc());
+        return mapper.toResponse(repositorio.findAllByOrderByEmbarcacionNombreAscBandaAsc());
     }
 
     public MotorResponse obtener(UUID id) {
@@ -44,7 +44,7 @@ public class MotorServicio {
         if (!embarcaciones.existsById(embarcacionId)) {
             throw new NotFoundException("Embarcación no encontrada");
         }
-        return mapper.toResponse(repositorio.findByEmbarcacionIdOrderBySerialAsc(embarcacionId));
+        return mapper.toResponse(repositorio.findByEmbarcacionIdOrderByBandaAsc(embarcacionId));
     }
 
     @Transactional
@@ -61,7 +61,7 @@ public class MotorServicio {
                     + " ya tiene " + MAX_MOTORES_POR_EMBARCACION + " motores registrados");
         }
 
-        Motor motor = embarcacion.agregarMotor(r.marca().trim(), r.modelo(), serial, r.potenciaHp());
+        Motor motor = embarcacion.agregarMotor(r.banda(), r.marca().trim(), r.modelo(), serial, r.potenciaHp());
         return mapper.toResponse(repositorio.save(motor));
     }
 

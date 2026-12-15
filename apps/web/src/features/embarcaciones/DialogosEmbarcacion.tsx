@@ -7,7 +7,7 @@ import { AreaTexto, Campo, Entrada, Selector } from '../../components/ui/Campo'
 import { Modal } from '../../components/ui/Modal'
 import { embarcacionesService } from '../../services/modules/embarcaciones.service'
 import type { MotorResponse, SuspensionResponse } from '../../types/api'
-import { CAUSA_SUSPENSION, opciones, type CausaSuspension } from '../../types/enums'
+import { CAUSA_SUSPENSION, opciones, type CausaSuspension, nombreMotor } from '../../types/enums'
 import { ahoraLocal, decimal, instanteSiCambio } from '../../utils/formato'
 
 /** Suspensión de una embarcación que no está navegando (SuspenderEmbarcacionRequest, §7.1.7). */
@@ -97,7 +97,7 @@ export function DialogoHorometro({ motor, onCerrar }: { motor: MotorResponse; on
     },
   })
   return (
-    <Modal abierto onCerrar={onCerrar} titulo={`Horómetro · motor ${motor.serial}`} ancho="sm"
+    <Modal abierto onCerrar={onCerrar} titulo={`Horómetro · ${nombreMotor(motor.banda).toLowerCase()}`} ancho="sm"
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="institucional" cargando={m.isPending} onClick={() => { setIntentado(true); if (!error) m.mutate() }}>Registrar lectura</Boton></>}>
       <Campo etiqueta="Lectura actual" obligatorio ayuda={`Última lectura: ${decimal(motor.horometroActual)} h`} error={intentado ? error : undefined}>
         {(p) => <Entrada {...p} type="number" step="0.1" min={minimo} sufijo="h" value={lectura} onChange={(e) => setLectura(e.target.value)} />}

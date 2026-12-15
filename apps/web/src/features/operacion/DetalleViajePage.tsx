@@ -23,10 +23,7 @@ import { usePermiso } from '../../hooks/usePermiso'
 import { usuariosService } from '../../services/modules/usuarios.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { OperacionResponse, VerificacionPrevia } from '../../types/api'
-import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, MOTIVO_VIAJE, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero,
-  type Embarcaderos, type GrupoEtario, type MotivoViaje, type Sexo, type TipoDiscapacidad,
-} from '../../types/enums'
+import { CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_NAVE, GRUPO_ETARIO_CORTO, MOTIVO_VIAJE, NIVEL_RIO, ROL, SEXO, TIPO_DISCAPACIDAD, nombreEmbarcadero, type Embarcaderos, type GrupoEtario, type MotivoViaje, type Sexo, type TipoDiscapacidad, nombreMotor } from '../../types/enums'
 import { decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoReal } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
 import { Trazabilidad } from '../compartido/Trazabilidad'
@@ -220,7 +217,7 @@ export function DetalleViajePage() {
               <div className="grid sm:grid-cols-2 gap-2">
                 {op.horometros.map((h) => (
                   <div key={h.motorId} className="rounded-[10px] bg-fondo px-3 py-2 text-[13px]">
-                    <b>Motor {h.serial}</b> · inicial {decimal(h.lecturaInicial)} h · final {decimal(h.lecturaFinal)} h{h.horas !== undefined && <> · <b>{decimal(h.horas)} h</b></>}
+                    <b>{nombreMotor(h.banda)}</b> · inicial {decimal(h.lecturaInicial)} h · final {decimal(h.lecturaFinal)} h{h.horas !== undefined && <> · <b>{decimal(h.horas)} h</b></>}
                   </div>
                 ))}
               </div>

@@ -64,8 +64,9 @@ public class OperacionMapper {
                 o.getMotivo() == null ? null : new OperacionResponse.SuspensionDTO(o.getMotivo().getCausa(),
                         o.getMotivo().getCausa().getDescripcion(), o.getMotivo().getDetalle(), o.getMotivo().getAutoridad()),
                 o.getLecturasHorometro().stream()
-                        .map(l -> new OperacionResponse.HorometroDTO(l.getMotor().getId(), l.getMotor().getSerial(),
+                        .map(l -> new OperacionResponse.HorometroDTO(l.getMotor().getId(), l.getMotor().getBanda(), l.getMotor().getSerial(),
                                 l.getLecturaInicial(), l.getLecturaFinal(), l.horas()))
+                        .sorted(java.util.Comparator.comparing(OperacionResponse.HorometroDTO::banda))
                         .toList(),
                 o.horasMotor(),
                 o.horasNavegacion(),

@@ -4,6 +4,7 @@
  * Los campos marcados como opcionales son los que el backend omite (@JsonInclude NON_NULL) o acepta vacíos.
  */
 import type {
+  BandaMotor,
   AgrupacionSerie, AspectoAfectado, CausaSuspension, ColorLuz, ComponenteInfraestructura, CondicionClimatica,
   ConjuntoExportacion, Embarcaciones, Embarcaderos, EntidadCompetente, EstadoActivo, EstadoEmbarcacion, EstadoEnvio,
   EstadoInforme, EstadoNave, EstadoOperacion, EstadoPqrs, EstadoSeguimiento, EstructuraAyuda, FranjaHoraria,
@@ -93,7 +94,7 @@ export interface NovedadMecanicaDTO {
 export interface Soporte { id: UUID; nombreOriginal: string; tamanoBytes: number; sha256: string }
 
 // ---------- Embarcaciones y motores ----------
-export interface MotorDTO { id: UUID; marca: string; modelo: string; serial: string; potenciaHp: number }
+export interface MotorDTO { id: UUID; banda: BandaMotor; marca: string; modelo: string; serial: string; potenciaHp: number }
 export interface EmbarcacionResponse {
   id: UUID
   nombre: Embarcaciones
@@ -107,6 +108,7 @@ export interface EmbarcacionResponse {
 export interface MotorResponse {
   id: UUID
   embarcacion: { id: UUID; nombre: Embarcaciones; patente: string }
+  banda: BandaMotor
   marca: string
   modelo: string
   serial: string
@@ -120,7 +122,7 @@ export interface MantenimientoResponse {
   id: UUID
   embarcacionId: UUID
   embarcacion: Embarcaciones
-  motor?: { id: UUID; serial: string; modelo: string }
+  motor?: { id: UUID; banda: BandaMotor; serial: string; modelo: string }
   tipo: TipoMantenimiento
   sistema: string
   fechaIntervencion: Instant
@@ -317,7 +319,7 @@ export interface OperacionResponse {
   registradoPor?: string
   cargueCombustible: boolean
   suspension?: { causa: CausaSuspension; causaDescripcion: string; detalle?: string; autoridad?: string }
-  horometros?: { motorId: UUID; serial: string; lecturaInicial?: number; lecturaFinal?: number; horas?: number }[]
+  horometros?: { motorId: UUID; banda: BandaMotor; serial: string; lecturaInicial?: number; lecturaFinal?: number; horas?: number }[]
   horasMotor?: number
   horasNavegacion?: number
   cargues?: { abastecimientoId: UUID; fechaHora: Instant; galones: number; tanqueLleno: boolean }[]

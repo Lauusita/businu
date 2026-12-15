@@ -424,7 +424,7 @@ public class Operacion extends BaseEntity {
         exigirMotoresDeLaEmbarcacion(enviadas.keySet());
         for (LecturaHorometro l : lecturasHorometro) {
             if (!enviadas.containsKey(l.getMotor().getId())) {
-                throw new BusinessException("Falta la lectura del horómetro del motor " + l.getMotor().getSerial());
+                throw new BusinessException("Falta la lectura del horómetro del " + l.getMotor().nombre().toLowerCase());
             }
         }
         for (LecturaHorometro l : lecturasHorometro) {
@@ -440,7 +440,7 @@ public class Operacion extends BaseEntity {
             throw new BusinessException("No se registró el horómetro de los motores al zarpar");
         }
         lecturasHorometro.stream().filter(l -> l.getLecturaFinal() == null).findFirst().ifPresent(l -> {
-            throw new BusinessException("Falta la lectura final del horómetro del motor " + l.getMotor().getSerial());
+            throw new BusinessException("Falta la lectura final del horómetro del " + l.getMotor().nombre().toLowerCase());
         });
     }
 

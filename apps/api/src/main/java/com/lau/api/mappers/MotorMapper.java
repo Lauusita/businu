@@ -14,6 +14,7 @@ public class MotorMapper {
         return new MotorResponse(
                 m.getId(),
                 new MotorResponse.EmbarcacionResumen(e.getId(), e.getNombre(), e.getPatente()),
+                m.getBanda(),
                 m.getMarca(),
                 m.getModelo(),
                 m.getSerial(),

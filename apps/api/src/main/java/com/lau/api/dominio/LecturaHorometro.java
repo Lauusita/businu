@@ -38,7 +38,7 @@ public class LecturaHorometro {
 
     void registrarFinal(BigDecimal lectura) {
         if (lectura.compareTo(lecturaInicial) < 0) {
-            throw new BusinessException("La lectura final del horómetro del motor " + motor.getSerial() + " ("
+            throw new BusinessException("La lectura final del horómetro del " + motor.nombre().toLowerCase() + " ("
                     + lectura + ") no puede ser menor que la inicial (" + lecturaInicial + ")");
         }
         this.lecturaFinal = lectura;

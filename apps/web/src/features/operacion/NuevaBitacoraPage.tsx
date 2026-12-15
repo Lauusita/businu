@@ -18,10 +18,7 @@ import { useEmbarcaciones, useMotores, useTripulacionDisponible } from '../../ho
 import { useAhora } from '../../hooks/useAhora'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { CrearOperacionRequest, OperacionResponse, VerificacionPrevia } from '../../types/api'
-import {
-  CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, MALAS_CONDICIONES, NIVEL_RIO, ROL, TERMINALES, opciones,
-  type CondicionClimatica, type Embarcaderos, type EstadoNave, type NivelRio,
-} from '../../types/enums'
+import { CONDICION_CLIMATICA, EMBARCACION, EMBARCADERO, ESTADO_EMBARCACION, ESTADO_NAVE, MALAS_CONDICIONES, NIVEL_RIO, ROL, TERMINALES, opciones, type CondicionClimatica, type Embarcaderos, type EstadoNave, type NivelRio, nombreMotor } from '../../types/enums'
 import { ahoraLocal, decimal, fechaHora, instanteSiCambio, localAInstant } from '../../utils/formato'
 import { NovedadesMecanicas } from './NovedadesMecanicas'
 import { aDTO, validarNovedades, type NovedadEditable } from './novedades'
@@ -368,7 +365,7 @@ function FormularioBitacora({ programado }: { programado?: OperacionResponse }) 
             {!!motores.data?.length && (
               <div className="grid gap-4 sm:grid-cols-2">
                 {motores.data.map((m) => (
-                  <Campo key={m.id} etiqueta={`Horómetro inicial · ${m.marca} ${m.serial}`} obligatorio={m.horometroActual === null}
+                  <Campo key={m.id} etiqueta={`Horómetro inicial · ${nombreMotor(m.banda)}`} obligatorio={m.horometroActual === null}
                     ayuda={m.horometroActual !== null ? `Última lectura: ${decimal(m.horometroActual)} h. Déjelo vacío si no cambió.` : undefined}
                     error={err(`h-${m.id}`)}>
                     {(p) => <Entrada {...p} type="number" min={0} step="0.1" inputMode="decimal" sufijo="h" value={horometros[m.id] ?? ''} onChange={(e) => setHorometros((h) => ({ ...h, [m.id]: e.target.value }))} />}

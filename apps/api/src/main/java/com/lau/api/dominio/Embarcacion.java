@@ -1,5 +1,6 @@
 package com.lau.api.dominio;
 
+import com.lau.api.dominio.enums.operacion.BandaMotor;
 import org.hibernate.envers.Audited;
 import com.lau.api.dominio.enums.operacion.Embarcaciones;
 import com.lau.api.dominio.enums.operacion.EstadoEmbarcacion;
@@ -62,8 +63,12 @@ public class Embarcacion extends BaseEntity {
     @OneToMany(mappedBy = "embarcacion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Motor> motores = new ArrayList<>();
 
-    public Motor agregarMotor(String marca, String modelo, String serial, int potenciaHp) {
-        Motor motor = new Motor(this, marca, modelo, serial, potenciaHp);
+    public Motor agregarMotor(BandaMotor banda, String marca, String modelo, String serial, int potenciaHp) {
+        if (motores.stream().anyMatch(m -> m.getBanda() == banda)) {
+            throw new com.lau.api.exceptions.BusinessException("La embarcación " + nombre
+                    + " ya tiene un motor a " + banda.getDescripcion().toLowerCase());
+        }
+        Motor motor = new Motor(this, banda, marca, modelo, serial, potenciaHp);
         motores.add(motor);
         return motor;
     }

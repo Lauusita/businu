@@ -41,7 +41,7 @@ public class MantenimientoMapper {
                 m.getId(),
                 m.getEmbarcacion().getId(),
                 m.getEmbarcacion().getNombre(),
-                motor == null ? null : new MantenimientoResponse.MotorResumen(motor.getId(), motor.getSerial(),
+                motor == null ? null : new MantenimientoResponse.MotorResumen(motor.getId(), motor.getBanda(), motor.getSerial(),
                         motor.getModelo()),
                 m.getTipo(),
                 m.getSistema().getDescripcion(),
