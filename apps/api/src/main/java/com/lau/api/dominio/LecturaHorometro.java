@@ -31,9 +31,37 @@ public class LecturaHorometro {
     @Column(name = "lectura_final", precision = 10, scale = 1)
     private BigDecimal lecturaFinal;
 
-    LecturaHorometro(Motor motor, BigDecimal lecturaInicial) {
+    /** Horómetro del motor antes de este zarpe; null en viajes registrados antes de guardarlo. */
+    @Column(name = "horometro_previo", precision = 10, scale = 1)
+    private BigDecimal horometroPrevio;
+
+    LecturaHorometro(Motor motor, BigDecimal lecturaInicial, BigDecimal horometroPrevio) {
         this.motor = motor;
         this.lecturaInicial = lecturaInicial;
+        this.horometroPrevio = horometroPrevio;
+    }
+
+    /**
+     * Corrige la lectura inicial mal digitada. No puede quedar por debajo del horómetro que tenía el motor
+     * antes del zarpe ({@code piso}). Si el motor sigue con la lectura equivocada, se le corrige también.
+     */
+    void corregirInicial(BigDecimal nueva, BigDecimal piso) {
+        if (lecturaFinal != null) {
+            throw new BusinessException("El viaje ya tiene la lectura final del " + motor.nombre().toLowerCase());
+        }
+        if (piso != null && nueva.compareTo(piso) < 0) {
+            throw new BusinessException("La lectura inicial del " + motor.nombre().toLowerCase() + " (" + nueva
+                    + ") no puede ser menor que la que tenía el motor antes del zarpe (" + piso + ")");
+        }
+        motor.corregirLectura(lecturaInicial, nueva);
+        this.lecturaInicial = nueva;
+    }
+
+    /** Al anular el viaje: el motor vuelve al horómetro que tenía antes del zarpe. */
+    void revertirEnMotor(BigDecimal piso) {
+        if (piso != null) {
+            motor.corregirLectura(lecturaInicial, piso);
+        }
     }
 
     void registrarFinal(BigDecimal lectura) {

@@ -365,7 +365,7 @@ function FormularioBitacora({ programado }: { programado?: OperacionResponse }) 
             {!!motores.data?.length && (
               <div className="grid gap-4 sm:grid-cols-2">
                 {motores.data.map((m) => (
-                  <Campo key={m.id} etiqueta={`Horómetro inicial · ${nombreMotor(m.banda)}`} obligatorio={m.horometroActual === null}
+                  <Campo key={m.id} etiqueta={`Horómetro inicial · ${nombreMotor(m)}`} obligatorio={m.horometroActual === null}
                     ayuda={m.horometroActual !== null ? `Última lectura: ${decimal(m.horometroActual)} h. Déjelo vacío si no cambió.` : undefined}
                     error={err(`h-${m.id}`)}>
                     {(p) => <Entrada {...p} type="number" min={0} step="0.1" inputMode="decimal" sufijo="h" value={horometros[m.id] ?? ''} onChange={(e) => setHorometros((h) => ({ ...h, [m.id]: e.target.value }))} />}

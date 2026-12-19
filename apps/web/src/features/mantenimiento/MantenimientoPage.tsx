@@ -16,7 +16,7 @@ import { useAbiertas, useEmbarcaciones, useHojaDeVida, useMotores, usePersonal, 
 import { usePermiso } from '../../hooks/usePermiso'
 import { mantenimientoService } from '../../services/modules/mantenimiento.service'
 import type { CrearMantenimientoRequest, Soporte } from '../../types/api'
-import { EMBARCACION, REPUESTO, SISTEMA_INTERVENIDO, TIPO_MANTENIMIENTO, TIPO_MANTENIMIENTO_AYUDA, TIPO_RECOMENDACION, opciones, type RepuestoInsumo, type SistemaIntervenido, type TipoMantenimiento, type TipoRecomendacion, nombreMotor } from '../../types/enums'
+import { EMBARCACION, REPUESTO, SISTEMA_INTERVENIDO, TIPO_MANTENIMIENTO, TIPO_MANTENIMIENTO_AYUDA, TIPO_RECOMENDACION, opciones, type RepuestoInsumo, type SistemaIntervenido, type TipoMantenimiento, type TipoRecomendacion, nombreMotor, nombreMotorEnFrase } from '../../types/enums'
 import { ahoraLocal, decimal, fecha, localAInstant, pesos } from '../../utils/formato'
 import { NovedadesMecanicas } from '../operacion/NovedadesMecanicas'
 import { aDTO, validarNovedades, type NovedadEditable } from '../operacion/novedades'
@@ -155,7 +155,7 @@ export function MantenimientoPage() {
               </Campo>
               {sistema === 'MOTOR' && (
                 <Campo etiqueta="Motor" obligatorio error={e('motor')}>
-                  {(p) => <Selector {...p} vacio="Seleccione…" value={motorId} onChange={(ev) => setMotorId(ev.target.value)} opciones={(motores.data ?? []).map((x) => ({ valor: x.id, etiqueta: nombreMotor(x.banda) }))} />}
+                  {(p) => <Selector {...p} vacio="Seleccione…" value={motorId} onChange={(ev) => setMotorId(ev.target.value)} opciones={(motores.data ?? []).map((x) => ({ valor: x.id, etiqueta: nombreMotor(x) }))} />}
                 </Campo>
               )}
             </div>
@@ -237,7 +237,7 @@ export function MantenimientoPage() {
                 <dt className="text-texto-2">Última intervención</dt><dd className="m-0 text-right font-bold">{fecha(hv.data.ultimaIntervencion)}</dd>
                 <dt className="text-texto-2">Preventivos / correctivos</dt><dd className="m-0 text-right font-bold">{hv.data.preventivos} / {hv.data.correctivos}</dd>
                 <dt className="text-texto-2">Próxima intervención</dt><dd className="m-0 text-right font-bold">{fecha(hv.data.proximaIntervencion)}</dd>
-                {motores.data?.map((x) => (<Fragment key={x.id}><dt className="text-texto-2">Horómetro {nombreMotor(x.banda).toLowerCase()}</dt><dd className="m-0 text-right font-bold">{decimal(x.horometroActual)} h</dd></Fragment>))}
+                {motores.data?.map((x) => (<Fragment key={x.id}><dt className="text-texto-2">Horómetro {nombreMotorEnFrase(x)}</dt><dd className="m-0 text-right font-bold">{decimal(x.horometroActual)} h</dd></Fragment>))}
               </dl>
             )}
           </Tarjeta>

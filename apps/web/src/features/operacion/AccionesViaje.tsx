@@ -49,7 +49,7 @@ function useLecturas(op: OperacionResponse) {
   )
   const campos = (intentado: boolean) =>
     motores.data?.map((m) => (
-      <Campo key={m.id} etiqueta={`Horómetro · ${nombreMotor(m.banda)}`} obligatorio ayuda={`Al zarpar: ${decimal(minimo(m.id))} h`} error={intentado ? errores[m.id] : undefined}>
+      <Campo key={m.id} etiqueta={`Horómetro · ${nombreMotor(m)}`} obligatorio ayuda={`Al zarpar: ${decimal(minimo(m.id))} h`} error={intentado ? errores[m.id] : undefined}>
         {(p) => <Entrada {...p} type="number" min={0} step="0.1" inputMode="decimal" sufijo="h" value={lecturas[m.id] ?? ''} onChange={(e) => setLecturas((l) => ({ ...l, [m.id]: e.target.value }))} />}
       </Campo>
     ))

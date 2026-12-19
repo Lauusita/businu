@@ -90,6 +90,19 @@ public class Motor extends BaseEntity {
         }
     }
 
+    /**
+     * Corrección de una lectura mal digitada en el zarpe de un viaje: si el motor aún conserva esa lectura
+     * (no se ha registrado otra después), toma el valor corregido, aunque sea menor. Si el horómetro ya se
+     * ajustó por otro lado, solo avanza cuando el valor corregido es mayor.
+     */
+    void corregirLectura(BigDecimal equivocada, BigDecimal corregida) {
+        if (horometroActual.compareTo(equivocada) == 0) {
+            this.horometroActual = corregida;
+        } else {
+            actualizarSiEsMayor(corregida);
+        }
+    }
+
     /** «Motor babor» / «Motor estribor»: como se nombra el motor en mensajes e interfaz. */
     public String nombre() {
         return "Motor " + banda.getDescripcion().toLowerCase();

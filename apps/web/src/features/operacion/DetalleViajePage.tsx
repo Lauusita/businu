@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   Anchor, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
-  TriangleAlert, UserMinus, UserPlus, UsersRound,
+  TriangleAlert, UserMinus, UserPlus, UsersRound, Wrench,
 } from 'lucide-react'
 import { useParams } from 'react-router'
 import { Pagina } from '../../app/layouts/Pagina'
@@ -28,6 +28,7 @@ import { decimal, duracion, entero, fecha, fechaHora, fechaLarga, hora, textoRea
 import { Comunicaciones } from '../compartido/Comunicaciones'
 import { Trazabilidad } from '../compartido/Trazabilidad'
 import { DialogoActualizar, DialogoFinalizar, DialogoParada, DialogoSuspender } from './AccionesViaje'
+import { DialogoAnularViaje, DialogoCorregirZarpe } from './CorreccionViaje'
 import { DialogoDesembarque } from './Desembarque'
 import { DialogoEmbarque } from './DialogoEmbarque'
 import { paradasIntermedias, refrescoSiEnCurso } from './desembarque-utils'
@@ -43,7 +44,7 @@ const VERIF: { clave: keyof VerificacionPrevia; etiqueta: string }[] = [
   { clave: 'radioComunicacion', etiqueta: 'Radio de comunicación' },
 ]
 
-type Dialogo = 'finalizar' | 'suspender' | 'parada' | 'actualizar' | 'tripulante' | 'desembarque' | 'embarque' | null
+type Dialogo = 'finalizar' | 'suspender' | 'parada' | 'actualizar' | 'corregir' | 'anular' | 'tripulante' | 'desembarque' | 'embarque' | null
 
 /** Plantilla 05 · Detalle de viaje (GET /operaciones/{id}) y sus acciones mientras está en curso. */
 export function DetalleViajePage() {
@@ -67,6 +68,8 @@ export function DetalleViajePage() {
   const zarpo = new Date(op.fechaHoraInicio).getTime() <= ahora
   const enCurso = op.estado === 'EN_CURSO' && zarpo
   const editable = enCurso && puedeEditar
+  // Los datos del zarpe se corrigen aunque la hora registrada por error aún no haya llegado
+  const corregible = op.estado === 'EN_CURSO' && puedeEditar
   const desembarcable = enCurso && puedeDesembarcar && paradasIntermedias(op).length > 0
   // Se embarca en el origen y en cualquier parada intermedia, así que no depende de que haya paradas
   // Si el viaje terminó (suspendido o finalizado) sin que la taquilla alcanzara a registrar a todos, aún puede registrarlos
@@ -95,6 +98,7 @@ export function DetalleViajePage() {
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>
           {/* {desembarcable && <Boton variante="institucional" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>} */}
           {embarcable && <Boton variante="institucional" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Pasajeros</Boton>}
+          {corregible && <Boton variante="secundario" icono={<Wrench className="size-4" />} onClick={() => setDialogo('corregir')}>Corregir zarpe</Boton>}
           {editable && (
             <>
               <Boton variante="suave" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>
@@ -217,7 +221,7 @@ export function DetalleViajePage() {
               <div className="grid sm:grid-cols-2 gap-2">
                 {op.horometros.map((h) => (
                   <div key={h.motorId} className="rounded-[10px] bg-fondo px-3 py-2 text-[13px]">
-                    <b>{nombreMotor(h.banda)}</b> · inicial {decimal(h.lecturaInicial)} h · final {decimal(h.lecturaFinal)} h{h.horas !== undefined && <> · <b>{decimal(h.horas)} h</b></>}
+                    <b>{nombreMotor(h)}</b> · inicial {decimal(h.lecturaInicial)} h · final {decimal(h.lecturaFinal)} h{h.horas !== undefined && <> · <b>{decimal(h.horas)} h</b></>}
                   </div>
                 ))}
               </div>
@@ -264,6 +268,8 @@ export function DetalleViajePage() {
 
       {desembarcable && <DialogoDesembarque op={op} abierto={dialogo === 'desembarque'} onCerrar={cerrar} />}
       {embarcable && <DialogoEmbarque op={op} abierto={dialogo === 'embarque'} onCerrar={cerrar} />}
+      {corregible && dialogo === 'corregir' && <DialogoCorregirZarpe op={op} onCerrar={cerrar} onAnular={() => setDialogo('anular')} />}
+      {corregible && dialogo === 'anular' && <DialogoAnularViaje op={op} onCerrar={cerrar} />}
       {editable && (
         <>
           <DialogoFinalizar op={op} abierto={dialogo === 'finalizar'} onCerrar={cerrar} />
