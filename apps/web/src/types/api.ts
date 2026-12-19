@@ -260,7 +260,14 @@ export interface ActualizarOperacionRequest {
   condicionesMecanicas?: NovedadMecanicaDTO[]
   novedades?: string
   observaciones?: string
+  /** Corrección de datos del zarpe mal registrados; exige motivoCorreccion. */
+  fechaHoraInicio?: Instant
+  embarcaderoOrigen?: Embarcaderos
+  embarcaderoDestino?: Embarcaderos
+  lecturasHorometro?: LecturaHorometro[]
+  motivoCorreccion?: string
 }
+export interface AnularOperacionRequest { motivo: string }
 export interface ParadaRequest { embarcadero: Embarcaderos; horaLlegada: Instant; horaSalida: Instant }
 export interface FinalizarOperacionRequest {
   fechaHoraFin: Instant

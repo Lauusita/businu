@@ -276,6 +276,13 @@ public class Operacion extends BaseEntity {
         if (observaciones != null) this.observaciones = textoOPorDefecto(observaciones, SIN_OBSERVACIONES);
     }
 
+    /** Agrega una anotación (corrección, anulación) a las observaciones del viaje. */
+    public void anotarObservacion(String anotacion) {
+        this.observaciones = SIN_OBSERVACIONES.equals(observaciones) || observaciones == null || observaciones.isBlank()
+                ? anotacion
+                : observaciones + "\n" + anotacion;
+    }
+
     /** Reemplaza las novedades mecánicas reportadas. Lista vacía = sin novedad. */
     public void registrarCondicionesMecanicas(List<NovedadMecanica> novedades) {
         exigirEnCurso();
@@ -406,11 +413,12 @@ public class Operacion extends BaseEntity {
         exigirMotoresDeLaEmbarcacion(enviadas.keySet());
         lecturasHorometro.clear();
         for (Motor motor : embarcacion.getMotores()) {
+            BigDecimal previo = motor.getHorometroActual();
             BigDecimal inicial = enviadas.get(motor.getId());
             if (inicial != null) {
                 motor.registrarLectura(inicial);          // no puede ser menor que la última conocida
             }
-            lecturasHorometro.add(new LecturaHorometro(motor, motor.getHorometroActual()));
+            lecturasHorometro.add(new LecturaHorometro(motor, motor.getHorometroActual(), previo));
         }
     }
 
@@ -432,6 +440,102 @@ public class Operacion extends BaseEntity {
             l.registrarFinal(fin);
             l.getMotor().registrarLectura(fin);
         }
+    }
+
+    // ---- Corrección y anulación de un viaje en curso ----
+
+    /**
+     * Corrige datos del zarpe mal registrados mientras el viaje está en curso (hora, recorrido, horómetro
+     * inicial). Un valor en null no se modifica.
+     *
+     * @return descripción de los cambios hechos (vacía si no cambió nada)
+     */
+    public List<String> corregirZarpe(Instant inicio, Embarcaderos origen, Embarcaderos destino,
+                                      Map<UUID, BigDecimal> iniciales, Instant ahora) {
+        exigirEnCurso();
+        List<String> cambios = new ArrayList<>();
+
+        Embarcaderos o = origen != null ? origen : embarcaderoOrigen;
+        Embarcaderos d = destino != null ? destino : embarcaderoDestino;
+        if (o != embarcaderoOrigen || d != embarcaderoDestino) {
+            if (o == d) {
+                throw new BusinessException("El embarcadero de origen y el de destino deben ser distintos");
+            }
+            if (!usuarios.isEmpty() || !desembarques.isEmpty() || paradas.size() > 1) {
+                throw new BusinessException("El recorrido solo se corrige antes de registrar pasajeros, desembarques "
+                        + "o paradas. Si el recorrido está mal y ya hay registros, suspenda el viaje y registre uno nuevo");
+            }
+            cambios.add("recorrido " + embarcaderoOrigen.getDescripcion() + " → " + embarcaderoDestino.getDescripcion()
+                    + " por " + o.getDescripcion() + " → " + d.getDescripcion());
+            this.embarcaderoOrigen = o;
+            this.embarcaderoDestino = d;
+        }
+
+        Instant nuevoInicio = inicio != null ? inicio : fechaHoraInicio;
+        if (!nuevoInicio.equals(fechaHoraInicio)) {
+            if (nuevoInicio.isAfter(ahora)) {
+                throw new BusinessException("La hora de zarpe corregida no puede ser posterior a la hora actual");
+            }
+            paradas.stream().filter(p -> p.getHoraLlegada() != null && !p.getHoraLlegada().isAfter(nuevoInicio))
+                    .findFirst().ifPresent(p -> {
+                        throw new BusinessException("La hora de zarpe debe ser anterior a la llegada a "
+                                + p.getEmbarcadero().getDescripcion() + " (" + HORA.format(p.getHoraLlegada()) + ")");
+                    });
+            usuarios.stream().map(Usuario::getFechaHora).filter(f -> f != null && f.isBefore(nuevoInicio))
+                    .min(Comparator.naturalOrder()).ifPresent(f -> {
+                        throw new BusinessException("Hay pasajeros registrados a las " + HORA.format(f)
+                                + ": la hora de zarpe no puede ser posterior");
+                    });
+            desembarques.stream().map(Desembarque::getFechaHora).filter(f -> f != null && f.isBefore(nuevoInicio))
+                    .min(Comparator.naturalOrder()).ifPresent(f -> {
+                        throw new BusinessException("Hay desembarques registrados a las " + HORA.format(f)
+                                + ": la hora de zarpe no puede ser posterior");
+                    });
+            cambios.add("hora de zarpe " + HORA.format(fechaHoraInicio) + " por " + HORA.format(nuevoInicio));
+            this.fechaHoraInicio = nuevoInicio;
+        }
+
+        // La parada de origen refleja el embarcadero y la hora de salida del zarpe
+        if (!cambios.isEmpty() && !paradas.isEmpty()) {
+            paradas.set(0, new Parada(embarcaderoOrigen, null, fechaHoraInicio));
+        }
+
+        Map<UUID, BigDecimal> enviadas = iniciales == null ? Map.of() : iniciales;
+        exigirMotoresDeLaEmbarcacion(enviadas.keySet());
+        for (LecturaHorometro l : lecturasHorometro) {
+            BigDecimal nueva = enviadas.get(l.getMotor().getId());
+            if (nueva == null || nueva.compareTo(l.getLecturaInicial()) == 0) {
+                continue;
+            }
+            BigDecimal anterior = l.getLecturaInicial();
+            l.corregirInicial(nueva);
+            cambios.add("horómetro inicial del " + l.getMotor().nombre().toLowerCase() + " " + anterior + " por " + nueva);
+        }
+        return cambios;
+    }
+
+    /**
+     * Deja el viaje listo para eliminarse (se registró por error): el horómetro de los motores vuelve al valor
+     * anterior al zarpe y los cargues de combustible quedan libres para el siguiente viaje. Solo si no tiene
+     * pasajeros ni desembarques registrados.
+     */
+    public void prepararAnulacion(Map<UUID, BigDecimal> pisos) {
+        exigirEnCurso();
+        int pasajeros = totalUsuariosTransportados();
+        if (pasajeros > 0 || !usuarios.isEmpty() || !desembarques.isEmpty()) {
+            throw new BusinessException("El viaje ya tiene " + pasajeros + " pasajero(s) registrado(s): no se puede "
+                    + "anular. Corrija los datos del zarpe o suspenda el viaje");
+        }
+        lecturasHorometro.forEach(l -> l.revertirEnMotor(pisoDe(l, pisos)));
+        abastecimientos.forEach(AbastecimientoCombustible::liberar);
+        abastecimientos.clear();
+    }
+
+    private static BigDecimal pisoDe(LecturaHorometro l, Map<UUID, BigDecimal> pisos) {
+        if (l.getHorometroPrevio() != null) {
+            return l.getHorometroPrevio();
+        }
+        return pisos == null ? null : pisos.get(l.getMotor().getId());
     }
 
     /** R37: no se cierra un viaje sin el horómetro inicial y final de cada motor. */

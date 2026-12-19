@@ -15,7 +15,9 @@ import com.lau.api.exceptions.BusinessException;
 import com.lau.api.exceptions.ForbiddenException;
 import com.lau.api.exceptions.NotFoundException;
 import com.lau.api.mappers.OperacionMapper;
+import com.lau.api.dominio.enums.comunicacion.TipoReferenciaFalla;
 import com.lau.api.repositorio.AbastecimientoRepositorio;
+import com.lau.api.repositorio.ComunicacionFallaRepositorio;
 import com.lau.api.repositorio.EmbarcacionRepositorio;
 import com.lau.api.repositorio.OperacionRepositorio;
 import com.lau.api.repositorio.PersonalRepositorio;
@@ -44,10 +46,13 @@ public class OperacionServicio {
     private final HorarioOperacion horario;
     private final SuspensionServicio suspensiones;
     private final AbastecimientoRepositorio abastecimientos;
+    private final ComunicacionFallaRepositorio comunicacionesFalla;
 
     public OperacionServicio(OperacionRepositorio operaciones, EmbarcacionRepositorio embarcaciones,
                              PersonalRepositorio personal, OperacionMapper mapper, HorarioOperacion horario,
-                             SuspensionServicio suspensiones, AbastecimientoRepositorio abastecimientos) {
+                             SuspensionServicio suspensiones, AbastecimientoRepositorio abastecimientos,
+                             ComunicacionFallaRepositorio comunicacionesFalla) {
+        this.comunicacionesFalla = comunicacionesFalla;
         this.suspensiones = suspensiones;
         this.abastecimientos = abastecimientos;
         this.operaciones = operaciones;
@@ -242,13 +247,38 @@ public class OperacionServicio {
 
     // ---------------------------------------------------------------- Actualización y acciones
 
+    /**
+     * Actualiza la bitácora del viaje en curso: condiciones, novedades y observaciones, y corrige datos del
+     * zarpe mal registrados (hora, recorrido, horómetro inicial). La corrección exige un motivo, que queda en
+     * las observaciones junto con los cambios.
+     */
     @Transactional
     public OperacionResponse actualizar(UUID id, ActualizarOperacionRequest r, UUID usuarioId) {
         Operacion op = buscarParaModificar(id, usuarioId);
-        op.exigirHoraDelZarpe(Instant.now());          // las novedades se registran desde la hora del zarpe
-        op.actualizarBitacora(r.condicionClimatica(), r.nivelRio(), r.novedades(), r.observaciones());
-        if (r.condicionesMecanicas() != null) {
-            op.registrarCondicionesMecanicas(NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()));
+        Instant ahora = Instant.now();
+        if (r.fechaHoraInicio() != null && !r.fechaHoraInicio().equals(op.getFechaHoraInicio())) {
+            horario.exigirZarpePermitido(r.fechaHoraInicio());
+            exigirMinutoLibre(op, r.fechaHoraInicio());
+        }
+        List<String> cambios = op.corregirZarpe(r.fechaHoraInicio(), r.embarcaderoOrigen(), r.embarcaderoDestino(),
+                lecturas(r.lecturasHorometro()), ahora);
+        if (!cambios.isEmpty() && (r.motivoCorreccion() == null || r.motivoCorreccion().isBlank())) {
+            // La excepción revierte la transacción: no queda ningún cambio aplicado
+            throw new BusinessException("Indique el motivo de la corrección (hora de zarpe, recorrido u horómetro inicial)");
+        }
+
+        if (r.actualizaBitacora()) {
+            op.exigirHoraDelZarpe(ahora);          // las novedades se registran desde la hora del zarpe
+            op.actualizarBitacora(r.condicionClimatica(), r.nivelRio(), r.novedades(), r.observaciones());
+            if (r.condicionesMecanicas() != null) {
+                op.registrarCondicionesMecanicas(NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()));
+            }
+        }
+        if (!cambios.isEmpty()) {
+            Personal quien = buscarPersonal(usuarioId);
+            op.anotarObservacion("Corrección del zarpe (" + MOMENTO.format(ahora.atZone(horario.zona())) + ", "
+                    + quien.nombreCompleto() + "): " + String.join("; ", cambios) + ". Motivo: "
+                    + r.motivoCorreccion().trim());
         }
         return mapper.toResponse(op);
     }
@@ -301,6 +331,56 @@ public class OperacionServicio {
         op.suspender(momento, motivo);   // R48: el viaje queda suspendido (definitivo); no bloquea la embarcación
         liberarTripulacion(op);
         return mapper.toResponse(op);
+    }
+
+    // ---------------------------------------------------------------- Corrección y anulación
+
+    private static final java.time.format.DateTimeFormatter MOMENTO =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm a", java.util.Locale.forLanguageTag("es-CO"));
+
+    /**
+     * Anula un viaje en curso registrado por error (sin pasajeros ni desembarques): se elimina la bitácora,
+     * el horómetro de los motores vuelve al valor anterior al zarpe, la tripulación queda disponible y los
+     * cargues de combustible pasan al siguiente viaje. El registro eliminado queda en la auditoría con el motivo.
+     */
+    @Transactional
+    public void anular(UUID id, AnularOperacionRequest r, UUID usuarioId) {
+        Operacion op = buscarParaModificar(id, usuarioId);
+        Personal quien = buscarPersonal(usuarioId);
+        op.prepararAnulacion(pisosDeHorometro(op));
+        op.anotarObservacion("Viaje anulado (" + MOMENTO.format(Instant.now().atZone(horario.zona())) + ", "
+                + quien.nombreCompleto() + "). Motivo: " + r.motivo().trim());
+        liberarTripulacion(op);
+        comunicacionesFalla.deleteAll(
+                comunicacionesFalla.findByReferenciaTipoAndReferenciaIdOrderByCreadoEnDesc(TipoReferenciaFalla.OPERACION, op.getId()));
+        operaciones.saveAndFlush(op);          // la auditoría guarda el motivo antes de eliminar
+        operaciones.delete(op);
+    }
+
+    /** Horómetro de cada motor antes del zarpe, para viajes que no lo guardaron: última lectura final en otro viaje. */
+    private Map<UUID, BigDecimal> pisosDeHorometro(Operacion op) {
+        Set<UUID> motores = op.getLecturasHorometro().stream()
+                .filter(l -> l.getHorometroPrevio() == null)
+                .map(l -> l.getMotor().getId())
+                .collect(Collectors.toSet());
+        Map<UUID, BigDecimal> pisos = new LinkedHashMap<>();
+        if (!motores.isEmpty()) {
+            for (Object[] fila : operaciones.ultimasLecturasFinales(op.getId(), motores)) {
+                pisos.put((UUID) fila[0], (BigDecimal) fila[1]);
+            }
+        }
+        return pisos;
+    }
+
+    /** Misma embarcación y mismo minuto: el número del viaje (inicial + fecha + hora) quedaría repetido. */
+    private void exigirMinutoLibre(Operacion op, Instant hora) {
+        Instant minuto = hora.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        boolean ocupada = operaciones.findByEmbarcacionIdAndFechaHoraInicioGreaterThanEqualAndFechaHoraInicioLessThan(
+                        op.getEmbarcacion().getId(), minuto, minuto.plusSeconds(60)).stream()
+                .anyMatch(o -> !o.getId().equals(op.getId()));
+        if (ocupada) {
+            throw new BusinessException("La embarcación " + op.getEmbarcacion().getNombre() + " ya tiene un viaje a esa hora");
+        }
     }
 
     // ---------------------------------------------------------------- Desembarques
