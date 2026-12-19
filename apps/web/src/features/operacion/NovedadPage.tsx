@@ -177,7 +177,7 @@ function NovedadDeViaje({ tipo }: { tipo: Exclude<Tipo, 'INFRAESTRUCTURA'> }) {
       <Tarjeta>
         <PasoTarjeta numero={3} titulo="Medidas adoptadas" subtitulo="Acciones inmediatas dentro del ámbito del operador" />
         <Campo etiqueta="Medidas adoptadas" opcional>{(p) => <AreaTexto {...p} maxLength={400} value={medidas} onChange={(e) => setMedidas(e.target.value)} />}</Campo>
-        <Interruptor activo={comunicar} onCambio={setComunicar} etiqueta="¿Afecta la continuidad del servicio?" descripcion="Se enviará un correo al supervisor del contrato y quedará constancia (§7.1.12)" />
+        <Interruptor activo={comunicar} onCambio={setComunicar} etiqueta="¿Afecta la continuidad del servicio?" descripcion="Se enviará un correo al supervisor del contrato y quedará constancia." />
       </Tarjeta>
       <Tarjeta className="!flex-row flex-wrap items-center justify-end gap-3">
         {guardar.error && <div className="basis-full"><ErrorFormulario error={guardar.error} /></div>}

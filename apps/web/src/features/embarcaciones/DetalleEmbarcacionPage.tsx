@@ -21,7 +21,7 @@ import { usePermiso } from '../../hooks/usePermiso'
 import { embarcacionesService } from '../../services/modules/embarcaciones.service'
 import { viajesService } from '../../services/modules/viajes.service'
 import type { HojaDeVidaResponse, MantenimientoResponse, MotorResponse, NovedadZarpe, SuspensionResponse } from '../../types/api'
-import { EMBARCACION, ESTADO_NAVE, TIPO_MANTENIMIENTO, nombreEmbarcadero } from '../../types/enums'
+import { EMBARCACION, ESTADO_NAVE, TIPO_MANTENIMIENTO, nombreEmbarcadero, nombreMotor, nombreMotorEnFrase } from '../../types/enums'
 import { guardarArchivo } from '../../utils/descargas'
 import { bytes, decimal, entero, fecha, fechaHora, hora, pesos } from '../../utils/formato'
 import { Comunicaciones } from '../compartido/Comunicaciones'
@@ -302,7 +302,7 @@ function Mantenimientos({ lista, titulo = 'Historial de mantenimiento preventivo
               <span className={`size-7 rounded-lg flex items-center justify-center flex-none ${m.tipo === 'CORRECTIVO' ? 'bg-advertencia-suave text-advertencia' : 'bg-azul-suave text-azul'}`} aria-hidden><Wrench className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <b className="text-[14px]">{TIPO_MANTENIMIENTO[m.tipo]} · {m.sistema}{m.motor && ` (motor ${m.motor.serial})`}</b>
+                  <b className="text-[14px]">{TIPO_MANTENIMIENTO[m.tipo]} · {m.sistema}{m.motor && ` (${nombreMotorEnFrase(m.motor)})`}</b>
                   <Insignia tono={m.tipo === 'CORRECTIVO' ? 'warn' : 'info'}>{TIPO_MANTENIMIENTO[m.tipo]}</Insignia>
                 </div>
                 <p className="m-0 text-[13px] text-texto-2 mt-0.5">{m.descripcionActividades}</p>
@@ -354,7 +354,7 @@ function Motores({ embarcacionId, onLectura }: { embarcacionId: string; onLectur
       <div className="p-5 pb-3"><EncabezadoTarjeta titulo="Motores y horómetro" icono={<Cog />} subtitulo="Lectura actual e intervalo de servicio" /></div>
       <Tabla
         columnas={[
-          { clave: 'm', titulo: 'Motor', celda: (m) => <b>{m.marca} {m.modelo}</b> },
+          { clave: 'm', titulo: 'Motor', celda: (m) => <><b>{nombreMotor(m)}</b><span className="block text-[12px] text-texto-2">{m.marca} {m.modelo}</span></> },
           { clave: 's', titulo: 'Serial', celda: (m) => m.serial },
           { clave: 'p', titulo: 'Potencia', alinear: 'derecha', celda: (m) => `${m.potenciaHp} HP` },
           { clave: 'h', titulo: 'Horómetro', alinear: 'derecha', celda: (m) => (m.horometroActual !== null ? `${decimal(m.horometroActual)} h` : 'Sin lectura') },
@@ -375,7 +375,7 @@ function Motores({ embarcacionId, onLectura }: { embarcacionId: string; onLectur
 function Suspensiones({ cargando, error, lista }: { cargando: boolean; error: unknown; lista?: SuspensionResponse[] }) {
   return (
     <Tarjeta>
-      <EncabezadoTarjeta titulo="Historial de suspensiones" icono={<PauseCircle />} subtitulo="§7.1.7: suspensiones de la embarcación mientras no navega" />
+      <EncabezadoTarjeta titulo="Historial de suspensiones" icono={<PauseCircle />} subtitulo="Suspensiones de la embarcación mientras no navega" />
       {cargando ? <Cargando /> : error ? <ErrorCarga error={error} /> : !lista?.length ? <Vacio titulo="Sin suspensiones registradas" /> : (
         <ul className="m-0 p-0 list-none flex flex-col gap-3">
           {lista.map((s) => (

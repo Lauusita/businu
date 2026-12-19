@@ -91,6 +91,15 @@ public class OperacionControlador {
         return servicio.actualizar(id, request, auth.id());
     }
 
+    /** Anula un viaje en curso registrado por error (sin pasajeros): deshace el zarpe por completo. */
+    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    @PostMapping("/{id}/anulacion")
+    public ResponseEntity<Void> anular(@PathVariable UUID id, @Valid @RequestBody AnularOperacionRequest request,
+                                       @AuthenticationPrincipal PersonalAuth auth) {
+        servicio.anular(id, request, auth.id());
+        return ResponseEntity.noContent().build();
+    }
+
     @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
     @PostMapping("/{id}/tripulacion/{personalId}")
     public OperacionResponse agregarTripulante(@PathVariable UUID id, @PathVariable UUID personalId,

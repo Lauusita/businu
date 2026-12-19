@@ -1,5 +1,6 @@
 package com.lau.api.dto.mantenimiento;
 
+import com.lau.api.dominio.enums.operacion.BandaMotor;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lau.api.dominio.enums.operacion.Embarcaciones;
 import com.lau.api.dominio.enums.mantenimiento.*;
@@ -36,7 +37,7 @@ public record MantenimientoResponse(
         BigDecimal costoTotal,
         List<SoporteDTO> soportes) {
 
-    public record MotorResumen(UUID id, String serial, String modelo) { }
+    public record MotorResumen(UUID id, BandaMotor banda, String serial, String modelo) { }
 
     public record Repuesto(String item, String descripcion, BigDecimal cantidad, String unidad,
                            BigDecimal costo) { }

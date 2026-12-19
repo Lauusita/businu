@@ -163,7 +163,7 @@ export function DialogoComunicar({ referenciaTipo, referenciaId, abierto, onCerr
   const { avisar } = useAvisos()
   if (!abierto) return null
   return (
-    <Modal abierto onCerrar={onCerrar} titulo="Comunicar al supervisor del contrato" subtitulo="Se envía por correo y queda constancia del envío (§7.1.12).">
+    <Modal abierto onCerrar={onCerrar} titulo="Comunicar al supervisor del contrato" subtitulo="Se envía por correo y queda constancia del envío.">
       <FormularioComunicar referenciaTipo={referenciaTipo} referenciaId={referenciaId}
         onCancelar={onCerrar}
         onEnviado={(c) => { avisar('Correo enviado al supervisor del contrato.', 'exito'); onEnviado?.(c); onCerrar() }} />

@@ -123,7 +123,7 @@ public class Mantenimiento extends BaseEntity {
             throw new BusinessException("Indique cuál motor se intervino");
         }
         if (motor != null && !motor.getEmbarcacion().getId().equals(embarcacion.getId())) {
-            throw new BusinessException("El motor " + motor.getSerial() + " no pertenece a " + embarcacion.getNombre());
+            throw new BusinessException("El " + motor.nombre().toLowerCase() + " seleccionado no pertenece a " + embarcacion.getNombre());
         }
         if (descripcionActividades == null || descripcionActividades.isBlank()) {
             throw new BusinessException("Describa las actividades ejecutadas");

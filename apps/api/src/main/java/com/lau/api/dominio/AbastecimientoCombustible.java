@@ -98,6 +98,11 @@ public class AbastecimientoCombustible extends BaseEntity {
         this.operacion = op;
     }
 
+    /** El viaje al que estaba asociado se anuló: el cargue queda para el siguiente zarpe. */
+    void liberar() {
+        this.operacion = null;
+    }
+
     /** Precio por galón calculado del recibo. */
     public BigDecimal precioPorGalon() {
         return valorTotal.divide(galones, 2, RoundingMode.HALF_UP);

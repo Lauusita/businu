@@ -90,4 +90,13 @@ public interface OperacionRepositorio extends JpaRepository<Operacion, UUID>, Jp
              WHERE o.embarcacion_id = :embarcacionId AND o.estado <> 'PROGRAMADO'
             """)
     TotalesZarpes totalesZarpes(@Param("embarcacionId") UUID embarcacionId);
+
+    /** Última lectura final de cada motor en otros viajes: piso para corregir el horómetro de un viaje en curso. */
+    @Query(nativeQuery = true, value = """
+            SELECT h.motor_id AS motor, max(h.lectura_final) AS lectura
+            FROM operacion_horometros h
+            WHERE h.operacion_id <> :operacionId AND h.lectura_final IS NOT NULL AND h.motor_id IN (:motores)
+            GROUP BY h.motor_id""")
+    List<Object[]> ultimasLecturasFinales(@Param("operacionId") UUID operacionId,
+                                          @Param("motores") Collection<UUID> motores);
 }

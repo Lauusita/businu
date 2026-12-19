@@ -21,8 +21,9 @@ public class EmbarcacionMapper {
                 e.getCapacidadBicicletas(),
                 estado(e),
                 e.getMotores().stream()
-                        .map(m -> new EmbarcacionResponse.MotorDTO(m.getId(), m.getMarca(), m.getModelo(),
+                        .map(m -> new EmbarcacionResponse.MotorDTO(m.getId(), m.getBanda(), m.getMarca(), m.getModelo(),
                                 m.getSerial(), m.getPotenciaHp()))
+                        .sorted(java.util.Comparator.comparing(EmbarcacionResponse.MotorDTO::banda))
                         .toList());
     }
 

@@ -52,6 +52,20 @@ export const TIPO_DOCUMENTO: Record<TipoDocumentoPersonal, string> = {
 export type Embarcaciones = 'BETANCI' | 'YAPEL'
 export const EMBARCACION: Record<Embarcaciones, string> = { BETANCI: 'Betancí', YAPEL: 'Yapel' }
 
+/** Ubicación del motor fuera de borda: la interfaz lo nombra por su banda y no por el serial. */
+export type BandaMotor = 'BABOR' | 'ESTRIBOR'
+export const BANDA_MOTOR: Record<BandaMotor, string> = { BABOR: 'Babor', ESTRIBOR: 'Estribor' }
+/**
+ * «Motor babor» / «Motor estribor». Si la API aún no envía la banda (versión anterior a V9),
+ * se nombra por el serial para no romper la pantalla.
+ */
+export const nombreMotor = (m: { banda?: BandaMotor | null; serial?: string | null }) => {
+  const banda = m.banda ? BANDA_MOTOR[m.banda] : undefined
+  return banda ? `Motor ${banda.toLowerCase()}` : `Motor ${m.serial ?? ''}`.trim()
+}
+/** Igual que nombreMotor, para usar a mitad de frase: «motor babor». */
+export const nombreMotorEnFrase = (m: Parameters<typeof nombreMotor>[0]) => nombreMotor(m).replace(/^Motor/, 'motor')
+
 export type Embarcaderos = 'RANCHO_GRANDE' | 'CENTRO_CALLE_22' | 'CENTRO_VERDE'
 export const EMBARCADERO: Record<Embarcaderos, string> = {
   RANCHO_GRANDE: 'Rancho Grande',
