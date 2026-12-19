@@ -445,13 +445,13 @@ public class Operacion extends BaseEntity {
     // ---- Corrección y anulación de un viaje en curso ----
 
     /**
-     * Corrige datos del zarpe mal registrados mientras el viaje está en curso. Un valor en null no se modifica.
+     * Corrige datos del zarpe mal registrados mientras el viaje está en curso (hora, recorrido, horómetro
+     * inicial). Un valor en null no se modifica.
      *
-     * @param pisos horómetro de cada motor antes del zarpe, para los viajes que no lo guardaron (motorId → valor)
      * @return descripción de los cambios hechos (vacía si no cambió nada)
      */
     public List<String> corregirZarpe(Instant inicio, Embarcaderos origen, Embarcaderos destino,
-                                      Map<UUID, BigDecimal> iniciales, Map<UUID, BigDecimal> pisos, Instant ahora) {
+                                      Map<UUID, BigDecimal> iniciales, Instant ahora) {
         exigirEnCurso();
         List<String> cambios = new ArrayList<>();
 
@@ -496,7 +496,7 @@ public class Operacion extends BaseEntity {
         }
 
         // La parada de origen refleja el embarcadero y la hora de salida del zarpe
-        if (!paradas.isEmpty()) {
+        if (!cambios.isEmpty() && !paradas.isEmpty()) {
             paradas.set(0, new Parada(embarcaderoOrigen, null, fechaHoraInicio));
         }
 
@@ -508,7 +508,7 @@ public class Operacion extends BaseEntity {
                 continue;
             }
             BigDecimal anterior = l.getLecturaInicial();
-            l.corregirInicial(nueva, pisoDe(l, pisos));
+            l.corregirInicial(nueva);
             cambios.add("horómetro inicial del " + l.getMotor().nombre().toLowerCase() + " " + anterior + " por " + nueva);
         }
         return cambios;

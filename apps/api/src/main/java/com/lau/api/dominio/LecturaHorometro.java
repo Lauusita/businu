@@ -42,16 +42,12 @@ public class LecturaHorometro {
     }
 
     /**
-     * Corrige la lectura inicial mal digitada. No puede quedar por debajo del horómetro que tenía el motor
-     * antes del zarpe ({@code piso}). Si el motor sigue con la lectura equivocada, se le corrige también.
+     * Corrige la lectura inicial mal digitada (puede ser menor o mayor que la registrada). Si el motor aún
+     * conserva la lectura equivocada, se le corrige también.
      */
-    void corregirInicial(BigDecimal nueva, BigDecimal piso) {
+    void corregirInicial(BigDecimal nueva) {
         if (lecturaFinal != null) {
             throw new BusinessException("El viaje ya tiene la lectura final del " + motor.nombre().toLowerCase());
-        }
-        if (piso != null && nueva.compareTo(piso) < 0) {
-            throw new BusinessException("La lectura inicial del " + motor.nombre().toLowerCase() + " (" + nueva
-                    + ") no puede ser menor que la que tenía el motor antes del zarpe (" + piso + ")");
         }
         motor.corregirLectura(lecturaInicial, nueva);
         this.lecturaInicial = nueva;

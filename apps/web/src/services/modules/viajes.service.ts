@@ -1,6 +1,6 @@
 import { api } from '../api/client'
 import type {
-  ActualizarOperacionRequest, AnularOperacionRequest, CorregirZarpeRequest, CrearOperacionRequest, IniciarZarpeRequest, ProgramarViajeRequest, ReprogramarViajeRequest, DesembarqueRequest, FiltroOperaciones, FinalizarOperacionRequest,
+  ActualizarOperacionRequest, AnularOperacionRequest, CrearOperacionRequest, IniciarZarpeRequest, ProgramarViajeRequest, ReprogramarViajeRequest, DesembarqueRequest, FiltroOperaciones, FinalizarOperacionRequest,
   OperacionResponse, OperacionResumen, Pagina, ParadaRequest, ParametrosPagina, SuspenderOperacionRequest,
 } from '../../types/api'
 import type { Embarcaderos } from '../../types/enums'
@@ -24,8 +24,6 @@ export const viajesService = {
   quitarTripulante: (id: string, personalId: string) =>
     api.delete<OperacionResponse>(`/operaciones/${id}/tripulacion/${personalId}`),
   registrarParada: (id: string, d: ParadaRequest) => api.post<OperacionResponse>(`/operaciones/${id}/paradas`, d),
-  /** Corrige hora de zarpe, recorrido u horómetro inicial mal registrados. */
-  corregirZarpe: (id: string, d: CorregirZarpeRequest) => api.post<OperacionResponse>(`/operaciones/${id}/correccion`, d),
   /** Anula un viaje en curso registrado por error (sin pasajeros): deshace el zarpe. */
   anular: (id: string, d: AnularOperacionRequest) => api.post<void>(`/operaciones/${id}/anulacion`, d),
   finalizar: (id: string, d: FinalizarOperacionRequest) => api.post<OperacionResponse>(`/operaciones/${id}/finalizar`, d),

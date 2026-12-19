@@ -260,14 +260,12 @@ export interface ActualizarOperacionRequest {
   condicionesMecanicas?: NovedadMecanicaDTO[]
   novedades?: string
   observaciones?: string
-}
-/** Corrección de datos del zarpe mal registrados (viaje en curso). Un campo ausente no se modifica. */
-export interface CorregirZarpeRequest {
+  /** Corrección de datos del zarpe mal registrados; exige motivoCorreccion. */
   fechaHoraInicio?: Instant
   embarcaderoOrigen?: Embarcaderos
   embarcaderoDestino?: Embarcaderos
   lecturasHorometro?: LecturaHorometro[]
-  motivo: string
+  motivoCorreccion?: string
 }
 export interface AnularOperacionRequest { motivo: string }
 export interface ParadaRequest { embarcadero: Embarcaderos; horaLlegada: Instant; horaSalida: Instant }

@@ -247,13 +247,38 @@ public class OperacionServicio {
 
     // ---------------------------------------------------------------- Actualización y acciones
 
+    /**
+     * Actualiza la bitácora del viaje en curso: condiciones, novedades y observaciones, y corrige datos del
+     * zarpe mal registrados (hora, recorrido, horómetro inicial). La corrección exige un motivo, que queda en
+     * las observaciones junto con los cambios.
+     */
     @Transactional
     public OperacionResponse actualizar(UUID id, ActualizarOperacionRequest r, UUID usuarioId) {
         Operacion op = buscarParaModificar(id, usuarioId);
-        op.exigirHoraDelZarpe(Instant.now());          // las novedades se registran desde la hora del zarpe
-        op.actualizarBitacora(r.condicionClimatica(), r.nivelRio(), r.novedades(), r.observaciones());
-        if (r.condicionesMecanicas() != null) {
-            op.registrarCondicionesMecanicas(NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()));
+        Instant ahora = Instant.now();
+        if (r.fechaHoraInicio() != null && !r.fechaHoraInicio().equals(op.getFechaHoraInicio())) {
+            horario.exigirZarpePermitido(r.fechaHoraInicio());
+            exigirMinutoLibre(op, r.fechaHoraInicio());
+        }
+        List<String> cambios = op.corregirZarpe(r.fechaHoraInicio(), r.embarcaderoOrigen(), r.embarcaderoDestino(),
+                lecturas(r.lecturasHorometro()), ahora);
+        if (!cambios.isEmpty() && (r.motivoCorreccion() == null || r.motivoCorreccion().isBlank())) {
+            // La excepción revierte la transacción: no queda ningún cambio aplicado
+            throw new BusinessException("Indique el motivo de la corrección (hora de zarpe, recorrido u horómetro inicial)");
+        }
+
+        if (r.actualizaBitacora()) {
+            op.exigirHoraDelZarpe(ahora);          // las novedades se registran desde la hora del zarpe
+            op.actualizarBitacora(r.condicionClimatica(), r.nivelRio(), r.novedades(), r.observaciones());
+            if (r.condicionesMecanicas() != null) {
+                op.registrarCondicionesMecanicas(NovedadMecanicaDTO.toDominio(r.condicionesMecanicas()));
+            }
+        }
+        if (!cambios.isEmpty()) {
+            Personal quien = buscarPersonal(usuarioId);
+            op.anotarObservacion("Corrección del zarpe (" + MOMENTO.format(ahora.atZone(horario.zona())) + ", "
+                    + quien.nombreCompleto() + "): " + String.join("; ", cambios) + ". Motivo: "
+                    + r.motivoCorreccion().trim());
         }
         return mapper.toResponse(op);
     }
@@ -312,29 +337,6 @@ public class OperacionServicio {
 
     private static final java.time.format.DateTimeFormatter MOMENTO =
             java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm a", java.util.Locale.forLanguageTag("es-CO"));
-
-    /**
-     * Corrige datos del zarpe mal registrados (hora, recorrido, horómetro inicial) mientras el viaje está en
-     * curso. El cambio y su motivo quedan en las observaciones del viaje.
-     */
-    @Transactional
-    public OperacionResponse corregirZarpe(UUID id, CorregirZarpeRequest r, UUID usuarioId) {
-        Operacion op = buscarParaModificar(id, usuarioId);
-        Personal quien = buscarPersonal(usuarioId);
-        Instant ahora = Instant.now();
-        if (r.fechaHoraInicio() != null && !r.fechaHoraInicio().equals(op.getFechaHoraInicio())) {
-            horario.exigirZarpePermitido(r.fechaHoraInicio());
-            exigirMinutoLibre(op, r.fechaHoraInicio());
-        }
-        List<String> cambios = op.corregirZarpe(r.fechaHoraInicio(), r.embarcaderoOrigen(), r.embarcaderoDestino(),
-                lecturas(r.lecturasHorometro()), pisosDeHorometro(op), ahora);
-        if (cambios.isEmpty()) {
-            throw new BusinessException("No hay cambios: los datos enviados son iguales a los registrados");
-        }
-        op.anotarObservacion("Corrección del zarpe (" + MOMENTO.format(ahora.atZone(horario.zona())) + ", "
-                + quien.nombreCompleto() + "): " + String.join("; ", cambios) + ". Motivo: " + r.motivo().trim());
-        return mapper.toResponse(op);
-    }
 
     /**
      * Anula un viaje en curso registrado por error (sin pasajeros ni desembarques): se elimina la bitácora,
