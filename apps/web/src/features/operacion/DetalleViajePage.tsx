@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   Anchor, ArrowUpToLine, CircleCheck, ClipboardList, CloudSun, Flag, Fuel, Gauge, IdCard, Pencil, Printer, ShieldCheck, Ship, StopCircle,
-  TriangleAlert, UserMinus, UserPlus, UsersRound, XCircle,
+  TriangleAlert, UserMinus, UserPlus, UsersRound
 } from 'lucide-react'
 import { useParams } from 'react-router'
 import { Pagina } from '../../app/layouts/Pagina'
@@ -97,8 +97,7 @@ export function DetalleViajePage() {
           <Boton variante="secundario" icono={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Boton>
           {/* {desembarcable && <Boton variante="institucional" icono={<ArrowDownToLine className="size-4" />} onClick={() => setDialogo('desembarque')}>Desembarcar</Boton>} */}
           {embarcable && <Boton variante="institucional" icono={<ArrowUpToLine className="size-4" />} onClick={() => setDialogo('embarque')}>Pasajeros</Boton>}
-          {corregible && <Boton variante="suave" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>}
-          {corregible && <Boton variante="fantasma" icono={<XCircle className="size-4" />} onClick={() => setDialogo('cancelar')}>Cancelar viaje</Boton>}
+          {corregible && <Boton variante="secundario" icono={<Pencil className="size-4" />} onClick={() => setDialogo('actualizar')}>Actualizar</Boton>}
           {editable && (
             <>
               <Boton variante="secundario" icono={<Anchor className="size-4" />} onClick={() => setDialogo('parada')}>Registrar parada</Boton>
@@ -106,6 +105,7 @@ export function DetalleViajePage() {
               <Boton variante="embarque" icono={<Flag className="size-4" />} onClick={() => setDialogo('finalizar')}>Finalizar viaje</Boton>
             </>
           )}
+          {/* {corregible && <Boton variante="peligro" icono={<XCircle className="size-4" />} onClick={() => setDialogo('cancelar')}>Cancelar viaje</Boton>} */}
         </>
       }
     >

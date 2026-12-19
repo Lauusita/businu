@@ -126,7 +126,7 @@ export function DialogoSuspender({ op, abierto, onCerrar }: Props) {
     m.mutate()
   }
   return (
-    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Suspender viaje" subtitulo="§7.1.7: la suspensión del viaje es definitiva y no bloquea la embarcación." ancho="lg"
+    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Suspender viaje" subtitulo="La suspensión del viaje es definitiva y no bloquea la embarcación." ancho="lg"
       pie={<><Boton variante="fantasma" onClick={onCerrar}>Cancelar</Boton><Boton variante="peligro" cargando={m.isPending} onClick={enviar}>Suspender viaje</Boton></>}>
       <Campo etiqueta="Causa" obligatorio error={intentado ? errores.causa : undefined}>
         {(p) => <Selector {...p} vacio="Seleccione…" opciones={opciones(CAUSA_SUSPENSION)} value={causa} onChange={(e) => setCausa(e.target.value as CausaSuspension)} />}

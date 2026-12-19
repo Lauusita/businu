@@ -375,7 +375,7 @@ function Motores({ embarcacionId, onLectura }: { embarcacionId: string; onLectur
 function Suspensiones({ cargando, error, lista }: { cargando: boolean; error: unknown; lista?: SuspensionResponse[] }) {
   return (
     <Tarjeta>
-      <EncabezadoTarjeta titulo="Historial de suspensiones" icono={<PauseCircle />} subtitulo="§7.1.7: suspensiones de la embarcación mientras no navega" />
+      <EncabezadoTarjeta titulo="Historial de suspensiones" icono={<PauseCircle />} subtitulo="Suspensiones de la embarcación mientras no navega" />
       {cargando ? <Cargando /> : error ? <ErrorCarga error={error} /> : !lista?.length ? <Vacio titulo="Sin suspensiones registradas" /> : (
         <ul className="m-0 p-0 list-none flex flex-col gap-3">
           {lista.map((s) => (

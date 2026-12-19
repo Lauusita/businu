@@ -132,7 +132,7 @@ function FormularioBitacora({ programado }: { programado?: OperacionResponse }) 
       return { campos: e, novedades: {} }
     }
     if (operadores < 2) e.tripulacion = 'Se requieren 2 operadores de embarcación'
-    else if (guias < 1) e.tripulacion = 'La tripulación debe incluir un guía de turismo (§7.1.4)'
+    else if (guias < 1) e.tripulacion = 'La tripulación debe incluir un guía de turismo'
     if (estadoNave === 'MALO') e.estadoNave = 'La embarcación no puede zarpar en estado malo'
     if (!verificacion.chalecosSalvavidas) e.verificacion = 'No es posible zarpar sin los chalecos salvavidas requeridos'
     else if (!todoConforme && !justificacion.trim()) e.justificacion = 'Hay puntos sin cumplir: indique la justificación para zarpar'
