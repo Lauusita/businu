@@ -37,7 +37,8 @@ public record InformeMensualDatos(
                               Map<String, BigDecimal> galonesPorEmbarcacion) { }
 
     public record EstadoEmbarcacion(String nombre, String estado, boolean suspendida, int viajes,
-                                    int novedadesMecanicas, int mantenimientos) { }
+                                    int novedadesMecanicas, int mantenimientos,
+                                    Integer novedadesPendientes) { }   // abiertas al cierre del periodo (null en informes anteriores a V11)
 
     public record Infraestructura(int registrosDelMes, Map<String, Integer> porTipo, int abiertos,
                                   int pendientesDeComunicar) { }

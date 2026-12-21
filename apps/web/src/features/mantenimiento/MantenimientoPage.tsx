@@ -20,6 +20,7 @@ import { EMBARCACION, REPUESTO, SISTEMA_INTERVENIDO, TIPO_MANTENIMIENTO, TIPO_MA
 import { ahoraLocal, decimal, fecha, localAInstant, pesos } from '../../utils/formato'
 import { NovedadesMecanicas } from '../operacion/NovedadesMecanicas'
 import { aDTO, validarNovedades, type NovedadEditable } from '../operacion/novedades'
+import { NovedadesPorResolver } from './NovedadesPorResolver'
 
 interface FilaRepuesto { item: RepuestoInsumo | ''; descripcion: string; cantidad: string; unidad: string; costo: string }
 interface FilaRecomendacion { tipo: TipoRecomendacion | ''; descripcion: string }
@@ -47,6 +48,7 @@ export function MantenimientoPage() {
   const [manoObra, setManoObra] = useState('')
   const [repuestos, setRepuestos] = useState<FilaRepuesto[]>([])
   const [novedades, setNovedades] = useState<NovedadEditable[]>([])
+  const [resueltas, setResueltas] = useState<string[]>([])
   const [recomendaciones, setRecomendaciones] = useState<FilaRecomendacion[]>([])
   const [proxima, setProxima] = useState('')
   const [condicionProxima, setCondicionProxima] = useState('')
@@ -86,7 +88,10 @@ export function MantenimientoPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] })
       queryClient.invalidateQueries({ queryKey: ['embarcaciones'] })
-      avisar('Mantenimiento registrado en la hoja de vida.')
+      queryClient.invalidateQueries({ queryKey: ['novedades-abiertas'] })
+      queryClient.invalidateQueries({ queryKey: ['operacion'] })
+      queryClient.invalidateQueries({ queryKey: ['operaciones'] })
+      avisar(resueltas.length ? `Mantenimiento registrado: ${resueltas.length} novedad(es) de viaje quedaron resueltas.` : 'Mantenimiento registrado en la hoja de vida.')
       navegar(`/embarcaciones/${idEmb}`)
     },
   })
@@ -110,6 +115,7 @@ export function MantenimientoPage() {
       proximaIntervencion: proxima ? localAInstant(proxima) : null,
       condicionProximaIntervencion: condicionProxima.trim() || null,
       soporteIds: soportes.map((s) => s.id),
+      novedadesResueltas: tipo === 'CORRECTIVO' ? resueltas : [],
     })
   }
 
@@ -126,7 +132,7 @@ export function MantenimientoPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <span className="etiqueta">Embarcación intervenida <span className="text-error">*</span></span>
-                <Segmentado etiqueta="Embarcación" valor={idEmb} onCambio={(v) => { setEmbarcacionId(v); setMotorId('') }}
+                <Segmentado etiqueta="Embarcación" valor={idEmb} onCambio={(v) => { setEmbarcacionId(v); setMotorId(''); setResueltas([]) }}
                   opciones={(embarcaciones.data ?? []).map((x) => ({ valor: x.id, etiqueta: EMBARCACION[x.nombre] }))} />
                 {e('embarcacion') && <p role="alert" className="m-0 text-[12px] text-error">{e('embarcacion')}</p>}
               </div>
@@ -145,7 +151,7 @@ export function MantenimientoPage() {
               <span className="etiqueta">Tipo de mantenimiento <span className="text-error">*</span></span>
               <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Tipo de mantenimiento">
                 {(Object.keys(TIPO_MANTENIMIENTO) as TipoMantenimiento[]).map((t) => (
-                  <OpcionTarjeta key={t} seleccionada={tipo === t} onClick={() => setTipo(t)} titulo={TIPO_MANTENIMIENTO[t]} descripcion={TIPO_MANTENIMIENTO_AYUDA[t]} />
+                  <OpcionTarjeta key={t} seleccionada={tipo === t} onClick={() => { setTipo(t); if (t !== 'CORRECTIVO') setResueltas([]) }} titulo={TIPO_MANTENIMIENTO[t]} descripcion={TIPO_MANTENIMIENTO_AYUDA[t]} />
                 ))}
               </div>
             </div>
@@ -192,12 +198,22 @@ export function MantenimientoPage() {
           </Tarjeta>
 
           <Tarjeta>
-            <PasoTarjeta numero={3} titulo="Hallazgos" subtitulo="Novedades mecánicas identificadas durante la intervención" />
+            <PasoTarjeta numero={3} titulo="Novedades de viaje que resuelve" subtitulo="Marque las fallas reportadas en la bitácora que quedan reparadas con esta intervención" />
+            {tipo === 'CORRECTIVO' ? (
+              <NovedadesPorResolver embarcacionId={idEmb || undefined} sistema={sistema}
+                fechaIntervencion={fechaIntervencion ? localAInstant(fechaIntervencion) : undefined} valor={resueltas} onCambio={setResueltas} />
+            ) : (
+              <p className="m-0 text-[13px] text-texto-2">Disponible solo para mantenimientos correctivos: seleccione «{TIPO_MANTENIMIENTO.CORRECTIVO}» si esta intervención repara fallas reportadas en los viajes.</p>
+            )}
+          </Tarjeta>
+
+          <Tarjeta>
+            <PasoTarjeta numero={4} titulo="Hallazgos" subtitulo="Novedades mecánicas identificadas durante la intervención" />
             <NovedadesMecanicas valor={novedades} onCambio={setNovedades} errores={intentado ? errNov : undefined} />
           </Tarjeta>
 
           <Tarjeta>
-            <PasoTarjeta numero={4} titulo="Recomendaciones y próxima intervención" subtitulo="Alertas para futuras intervenciones" />
+            <PasoTarjeta numero={5} titulo="Recomendaciones y próxima intervención" subtitulo="Alertas para futuras intervenciones" />
             {recomendaciones.map((r, i) => (
               <div key={i} className="grid gap-2 sm:grid-cols-[0.6fr_2fr_auto] items-start p-3 rounded-[12px] bg-fondo">
                 <Selector aria-label="Tipo de recomendación" vacio="Tipo…" opciones={opciones(TIPO_RECOMENDACION)} value={r.tipo} onChange={(ev) => setRecomendaciones((l) => l.map((x, j) => (j === i ? { ...x, tipo: ev.target.value as TipoRecomendacion } : x)))} />
@@ -216,7 +232,7 @@ export function MantenimientoPage() {
           </Tarjeta>
 
           <Tarjeta>
-            <PasoTarjeta numero={5} titulo="Soportes adjuntos" subtitulo="Fotografías, órdenes de trabajo o facturas" />
+            <PasoTarjeta numero={6} titulo="Soportes adjuntos" subtitulo="Fotografías, órdenes de trabajo o facturas" />
             <CargaArchivos carpeta="mantenimiento" onCambio={setSoportes} />
           </Tarjeta>
 

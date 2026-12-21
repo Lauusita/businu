@@ -110,7 +110,7 @@ public class EmbarcacionServicio {
                 o.getEmbarcaderoOrigen().getDescripcion(), o.getEmbarcaderoDestino().getDescripcion(), o.getEstado(),
                 o.getEstadoNave(), noConforme.isEmpty(), noConforme,
                 noConforme.isEmpty() ? null : o.getJustificacionVerificacion(),
-                NovedadMecanicaDTO.desde(o.getCondicionesMecanicas()), novedades,
+                NovedadMecanicaDTO.deViaje(o.getCondicionesMecanicas()), novedades,
                 o.getMotivo() == null ? null : o.getMotivo().getCausa().getDescripcion(),
                 o.getMotivo() == null ? null : o.getMotivo().getDetalle(),
                 o.getRegistradoPor().nombreCompleto());

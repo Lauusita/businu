@@ -28,7 +28,8 @@ public record CrearMantenimientoRequest(
         List<@Valid Recomendacion> recomendaciones,
         @Future Instant proximaIntervencion,
         @Size(max = 300) String condicionProximaIntervencion,
-        List<UUID> soporteIds) {                              // devueltos por POST /adjuntos?carpeta=mantenimiento
+        List<UUID> soporteIds,                                // devueltos por POST /adjuntos?carpeta=mantenimiento
+        List<@NotNull UUID> novedadesResueltas) {             // solo CORRECTIVO: novedades abiertas de viajes que resuelve
 
     public record Repuesto(
             @NotNull RepuestoInsumo item,

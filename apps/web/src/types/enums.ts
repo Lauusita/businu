@@ -137,6 +137,7 @@ export const condicionDesdeDescripcion = (descripcion: string): CondicionMecanic
 
 export const TERMINALES: Embarcaderos[] = ['RANCHO_GRANDE', 'CENTRO_VERDE' /* … */]
 
+export type EstadoNovedad = 'ABIERTA' | 'RESUELTA'
 export type Severidad = 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA'
 export const SEVERIDAD: Record<Severidad, string> = { BAJA: 'Baja', MEDIA: 'Media', ALTA: 'Alta', CRITICA: 'Crítica' }
 

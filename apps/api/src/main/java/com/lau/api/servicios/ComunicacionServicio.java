@@ -3,7 +3,7 @@ package com.lau.api.servicios;
 import com.lau.api.dominio.AyudaNavegacion;
 import com.lau.api.dominio.ComunicacionFalla;
 import com.lau.api.dominio.Mantenimiento;
-import com.lau.api.dominio.NovedadMecanica;
+import com.lau.api.dominio.NovedadViaje;
 import com.lau.api.dominio.Operacion;
 import com.lau.api.dominio.Personal;
 import com.lau.api.dominio.RegistroInfraestructura;
@@ -181,7 +181,7 @@ public class ComunicacionServicio {
         return tx.execute(s -> {
             Operacion o = operaciones.findById(id).orElseThrow(() -> new NotFoundException("Viaje no encontrado"));
             o.exigirHoraDelZarpe(Instant.now());   // las novedades se comunican desde la hora del zarpe
-            Severidad maxima = o.getCondicionesMecanicas().stream().map(NovedadMecanica::getSeveridad)
+            Severidad maxima = o.getCondicionesMecanicas().stream().map(NovedadViaje::getSeveridad)
                     .max(Comparator.naturalOrder()).orElse(null);
             String nombre = legible(o.getEmbarcacion().getNombre().name());
             String asunto = "[BUSINÚ] " + (o.getMotivo() != null ? "Viaje suspendido" : "Novedad en el viaje")

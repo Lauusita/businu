@@ -1,7 +1,8 @@
+import { fecha } from '../../utils/formato'
 import { Insignia, type Tono } from './Insignia'
 import {
   ESTADO_ACTIVO, ESTADO_EMBARCACION, ESTADO_OPERACION, ESTADO_PQRS, ESTADO_SEGUIMIENTO, SEVERIDAD,
-  type EstadoActivo, type EstadoEmbarcacion, type EstadoOperacion, type EstadoPqrs, type EstadoSeguimiento, type Severidad,
+  type EstadoActivo, type EstadoNovedad, type EstadoEmbarcacion, type EstadoOperacion, type EstadoPqrs, type EstadoSeguimiento, type Severidad,
 } from '../../types/enums'
 
 /** Insignias de estado con el tono que usan las plantillas para cada valor del backend. */
@@ -11,6 +12,12 @@ const T_ACT: Record<EstadoActivo, Tono> = { OPERATIVO: 'ok', OPERATIVO_CON_RESTR
 const T_SEG: Record<EstadoSeguimiento, Tono> = { ABIERTO: 'warn', COMUNICADO: 'info', CERRADO: 'noche' }
 const T_SEV: Record<Severidad, Tono> = { BAJA: 'info', MEDIA: 'warn', ALTA: 'err', CRITICA: 'err' }
 const T_PQRS: Record<EstadoPqrs, Tono> = { RECIBIDA: 'warn', EN_GESTION: 'info', RESPONDIDA: 'ok', TRASLADADA: 'gold', CERRADA: 'noche' }
+
+/** Seguimiento de una novedad mecánica de viaje: abierta, o resuelta por un mantenimiento en una fecha. */
+export const EstadoNovedadInsignia = ({ estado, fechaResolucion }: { estado?: EstadoNovedad; fechaResolucion?: string }) =>
+  !estado ? null : estado === 'RESUELTA'
+    ? <Insignia tono="ok">Resuelta{fechaResolucion && ` · ${fecha(fechaResolucion)}`}</Insignia>
+    : <Insignia tono="warn">Abierta</Insignia>
 
 export const EstadoEmbarcacionInsignia = ({ estado }: { estado: EstadoEmbarcacion }) => <Insignia tono={T_EMB[estado]}>{ESTADO_EMBARCACION[estado]}</Insignia>
 export const EstadoOperacionInsignia = ({ estado }: { estado: EstadoOperacion }) => <Insignia tono={T_OP[estado]}>{ESTADO_OPERACION[estado]}</Insignia>

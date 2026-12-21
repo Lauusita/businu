@@ -35,7 +35,8 @@ public record MantenimientoResponse(
         BigDecimal costoManoObra,
         BigDecimal costoRepuestos,
         BigDecimal costoTotal,
-        List<SoporteDTO> soportes) {
+        List<SoporteDTO> soportes,
+        List<NovedadPendienteResponse> novedadesResueltas) {   // novedades de viajes que resolvió esta intervención
 
     public record MotorResumen(UUID id, BandaMotor banda, String serial, String modelo) { }
 
