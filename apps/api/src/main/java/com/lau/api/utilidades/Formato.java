@@ -46,7 +46,26 @@ public class Formato {
         return o instanceof Number ? numero(o) : texto(o);
     }
 
+    /** Texto de una celda; un enum «puro» (RANCHO_GRANDE, PRIMERA_INFANCIA) se muestra con espacios. */
     public String texto(Object o) {
-        return o == null ? "" : o.toString();
+        return o == null ? "" : sinGuionBajo(o.toString());
+    }
+
+    /** Enum como etiqueta en mayúscula inicial: PRIMERA_INFANCIA → «Primera infancia». */
+    public String etiqueta(Object o) {
+        if (o == null) {
+            return "";
+        }
+        String t = o.toString().replace('_', ' ').toLowerCase(Locale.of("es", "CO"));
+        return t.isEmpty() ? t : Character.toUpperCase(t.charAt(0)) + t.substring(1);
+    }
+
+    /** Palabra con forma de enum: mayúsculas y dígitos unidos por raya baja (RANCHO_GRANDE, GUIA_TURISTICA). */
+    private static final java.util.regex.Pattern ENUM =
+            java.util.regex.Pattern.compile("(?<![\\p{L}\\d_])[A-ZÁÉÍÓÚÑ0-9]+(?:_[A-ZÁÉÍÓÚÑ0-9]+)+(?![\\p{L}\\d_])");
+
+    /** RANCHO_GRANDE → RANCHO GRANDE, también dentro de un texto («novedad en viaje: RUIDO_ANORMAL_MOTOR»). */
+    public static String sinGuionBajo(String valor) {
+        return valor == null ? null : ENUM.matcher(valor).replaceAll(m -> m.group().replace('_', ' '));
     }
 }

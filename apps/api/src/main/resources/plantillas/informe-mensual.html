@@ -1,41 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org" lang="es">
 <head>
-<meta charset="UTF-8"/>
-<title th:text="'Informe mensual de operación ' + ${informe.periodo}">Informe mensual</title>
-<style>
-  @page { size: letter landscape;
-    @bottom-left { content: "BUSINÚ · Informe mensual de operación"; font-size: 8pt; color: #013996; font-family: Helvetica, Arial, sans-serif; }
-    @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; color: #013996; font-family: Helvetica, Arial, sans-serif; } }
-  header { width: 100%; }
-  body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #000000; background: #FFFFFF; margin: 0}
-  h1 { font-size: 18pt; color: #051469; margin: 0 0 1.5mm 0; padding-bottom: 1.5mm; border-bottom: 2.5pt solid #EBC313; }
-  h2 { font-size: 11.5pt; color: #013996; border-bottom: 1pt solid #0A6EDC; padding-bottom: 1mm; margin: 6mm 0 2mm 0; page-break-after: avoid; }
-  .sub { color: #013996; margin-bottom: 4mm; }
-  .borrador { color: #051469; background: #FEE72B; font-weight: bold; font-size: 11pt; border: 1pt solid #EBC313; padding: 2mm; margin-bottom: 4mm; text-align: center; }
-  table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm 0; page-break-inside: auto; }
-  tr { page-break-inside: avoid; }
-  th { background: #051469; color: #FFFFFF; text-align: left; font-weight: bold; }
-  th, td { border: 0.5pt solid #0A6EDC; padding: 1.4mm 1.6mm; vertical-align: top; }
-  td { background: #FFFFFF; color: #000000; }
-  td.n, th.n { text-align: right; }
-  .kpis td { border: none; padding: 0 3mm 2mm 0; width: 16%; background: #FFFFFF; }
-  .kpi { border: 0.5pt solid #0A6EDC; border-top: 2.5pt solid #EBC313; padding: 2mm; color: #013996; }
-  .kpi b { display: block; font-size: 15pt; color: #051469; margin-top: 0.5mm; }
-  .texto { white-space: pre-wrap; line-height: 1.35; color: #000000; }
-  .vacio { color: #013996; font-style: italic; }
-  .pie { color: #013996; font-size: 7.5pt; margin-top: 6mm; }
-  td { background: transparent; color: #000000; }
-  .kpis td { border: none; padding: 0 3mm 2mm 0; width: 16%; background: transparent; }
-  /* Marca institucional: encabezado y marca de agua (imágenes en resources/static/marca) */
-  .encabezado { width: 100%; border-collapse: collapse; margin: 0 0 4mm 0; background: #051469; border-bottom: 2.5pt solid #EBC313; }
-  .encabezado td { border: none; background: #051469; padding: 3mm 5mm; vertical-align: middle; }
-  .encabezado td.der { text-align: right; }
-  .logo-businu { height: 11mm; width: 36.7mm; }
-  .logo-alcaldia { height: 13mm; width: 30.9mm; }
-  .marca-agua { position: fixed; top: 22mm; left: 0; right: 0; text-align: center; z-index: -1; }
-  .marca-agua img { height: 140mm; width: 86.5mm; }
-</style>
+  <meta charset="UTF-8"/>
+  <title th:text="'Informe mensual de operación ' + ${informe.periodo}">Informe mensual</title>
+  <style>
+    @page { size: letter landscape;
+      @bottom-left { content: "BUSINÚ · Informe mensual de operación"; font-size: 8pt; color: #013996; font-family: Helvetica, Arial, sans-serif; }
+      @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; color: #013996; font-family: Helvetica, Arial, sans-serif; } }
+    header { width: 100%; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #000000; background: #FFFFFF; margin: 0}
+    h1 { font-size: 18pt; color: #051469; margin: 0 0 1.5mm 0; padding-bottom: 1.5mm; border-bottom: 2.5pt solid #EBC313; }
+    h2 { font-size: 11.5pt; color: #013996; border-bottom: 1pt solid #0A6EDC; padding-bottom: 1mm; margin: 6mm 0 2mm 0; page-break-after: avoid; }
+    .sub { color: #013996; margin-bottom: 4mm; }
+    .borrador { color: #051469; background: #FEE72B; font-weight: bold; font-size: 11pt; border: 1pt solid #EBC313; padding: 2mm; margin-bottom: 4mm; text-align: center; }
+    table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm 0; page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+    th { background: #051469; color: #FFFFFF; text-align: left; font-weight: bold; }
+    th, td { border: 0.5pt solid #051469; padding: 1.4mm 1.6mm; vertical-align: top; }
+    td { background: #FFFFFF; color: #000000; }
+    td.n, th.n { text-align: right; }
+    .kpis td { border: none; padding: 0 3mm 2mm 0; width: 16%; background: #FFFFFF; }
+    .kpi { border: 0.5pt solid #0A6EDC; border-top: 2.5pt solid #EBC313; padding: 2mm; color: #013996; }
+    .kpi b { display: block; font-size: 15pt; color: #051469; margin-top: 0.5mm; }
+    .texto { white-space: pre-wrap; line-height: 1.35; color: #000000; }
+    .vacio { color: #013996; font-style: italic; }
+    .pie { color: #013996; font-size: 7.5pt; margin-top: 6mm; }
+    td { background: transparent; color: #000000; }
+    .kpis td { border: none; padding: 0 3mm 2mm 0; width: 16%; background: transparent; }
+    /* Marca institucional: encabezado y marca de agua (imágenes en resources/static/marca) */
+    .encabezado { width: 100%; border-collapse: collapse; margin: 0 0 4mm 0; background: #051469; border-bottom: 2.5pt solid #EBC313; }
+    .encabezado td { border: none; background: #051469; padding: 3mm 5mm; vertical-align: middle; }
+    .encabezado td.der { text-align: right; }
+    .logo-businu { height: 11mm; width: 36.7mm; }
+    .logo-alcaldia { height: 13mm; width: 30.9mm; }
+    .marca-agua { position: fixed; top: 22mm; left: 0; right: 0; text-align: center; z-index: -1; }
+    .marca-agua img { height: 140mm; width: 86.5mm; }
+  </style>
 </head>
 <body>
 <div class="marca-agua"><img src="marca/escudo_monteria.png" alt=""/></div>
@@ -46,13 +46,13 @@
   </tr></table>
 </header>
 <h1>Informe mensual de operación</h1>
-<div class="sub">
-  <span th:text="'Periodo: ' + ${d.desde} + ' a ' + ${d.hasta}"/> ·
-  <span th:text="'Estado: ' + ${informe.estado}"/>
-  <span th:if="${informe.fechaCierre != null}" th:text="' · Cerrado el ' + ${fmt.fechaHora(informe.fechaCierre)} + ' por ' + ${informe.cerradoPor}"/>
-  <span th:if="${informe.fechaEntrega != null}" th:text="' · Entregado el ' + ${fmt.fechaHora(informe.fechaEntrega)}"/>
-</div>
-<div class="borrador" th:if="${informe.estado.name() == 'BORRADOR'}">BORRADOR · las cifras se calculan en vivo y pueden cambiar hasta el cierre</div>
+<!--<div class="sub">-->
+<!--  <span th:text="'Periodo: ' + ${d.desde} + ' a ' + ${d.hasta}"/> ·-->
+<!--  <span th:text="'Estado: ' + ${fmt.texto(informe.estado)}"/>-->
+<!--  <span th:if="${informe.fechaCierre != null}" th:text="' · Cerrado el ' + ${fmt.fechaHora(informe.fechaCierre)} + ' por ' + ${informe.cerradoPor}"/>-->
+<!--  <span th:if="${informe.fechaEntrega != null}" th:text="' · Entregado el ' + ${fmt.fechaHora(informe.fechaEntrega)}"/>-->
+<!--</div>-->
+<!--<div class="borrador" th:if="${informe.estado.name() == 'BORRADOR'}">BORRADOR · las cifras se calculan en vivo y pueden cambiar hasta el cierre</div>-->
 
 <h2>1. Resumen de las actividades desarrolladas</h2>
 <div class="texto" th:text="${informe.resumenActividades}"/>
@@ -69,13 +69,13 @@
 </tr></table>
 <table>
   <tr><th>Origen</th><th>Destino</th><th class="n">Viajes</th><th class="n">Pasajeros</th></tr>
-  <tr th:each="r : ${d.viajes.porRecorrido}"><td th:text="${r.origen}"/><td th:text="${r.destino}"/><td class="n" th:text="${r.viajes}"/><td class="n" th:text="${r.pasajeros}"/></tr>
+  <tr th:each="r : ${d.viajes.porRecorrido}"><td th:text="${fmt.texto(r.origen)}"/><td th:text="${fmt.texto(r.destino)}"/><td class="n" th:text="${r.viajes}"/><td class="n" th:text="${r.pasajeros}"/></tr>
 </table>
 
 <h2>3 y 4. Pasajeros transportados y caracterización de los usuarios</h2>
 <table>
   <tr><th>Franja</th><th class="n">Usuarios</th><th class="n">Mujeres</th><th class="n">Hombres</th>
-      <th:block th:each="g : ${d.demanda.porGrupoEtario}"><th class="n" th:text="${g.key}"/></th:block></tr>
+    <th:block th:each="g : ${d.demanda.porGrupoEtario}"><th class="n" th:text="${fmt.etiqueta(g.key)}"/></th:block></tr>
   <tr th:each="f : ${d.demanda.porFranjaHoraria}">
     <td th:text="${f.franja + ' (' + f.desde + '-' + f.hasta + ')'}"/>
     <td class="n" th:text="${f.usuarios}"/>
@@ -83,19 +83,19 @@
     <th:block th:each="g : ${f.porGrupoEtario}"><td class="n" th:text="${g.value}"/></th:block>
   </tr>
   <tr><th>Total</th><th class="n" th:text="${d.demanda.totalUsuarios}"/>
-      <th class="n" th:text="${fmt.valor(d.demanda.porSexo, 'FEMENINO')}"/><th class="n" th:text="${fmt.valor(d.demanda.porSexo, 'MASCULINO')}"/>
-      <th:block th:each="g : ${d.demanda.porGrupoEtario}"><th class="n" th:text="${g.value}"/></th:block></tr>
+    <th class="n" th:text="${fmt.valor(d.demanda.porSexo, 'FEMENINO')}"/><th class="n" th:text="${fmt.valor(d.demanda.porSexo, 'MASCULINO')}"/>
+    <th:block th:each="g : ${d.demanda.porGrupoEtario}"><th class="n" th:text="${g.value}"/></th:block></tr>
 </table>
 <table>
   <tr><th>Motivo de viaje</th><th:block th:each="m : ${d.demanda.porMotivoViaje}"><th class="n" th:text="${m.key.descripcion}"/></th:block>
-      <th class="n" th:if="${d.demanda.sinMotivoViaje > 0}">Sin dato</th></tr>
+    <th class="n" th:if="${d.demanda.sinMotivoViaje > 0}">Sin dato</th></tr>
   <tr><td>Usuarios</td><th:block th:each="m : ${d.demanda.porMotivoViaje}"><td class="n" th:text="${m.value}"/></th:block>
-      <td class="n" th:if="${d.demanda.sinMotivoViaje > 0}" th:text="${d.demanda.sinMotivoViaje}"/></tr>
+    <td class="n" th:if="${d.demanda.sinMotivoViaje > 0}" th:text="${d.demanda.sinMotivoViaje}"/></tr>
 </table>
 <p th:text="'Incluye ' + ${d.demanda.suspendidos.usuarios} + ' usuarios de ' + ${d.demanda.suspendidos.viajes} + ' viaje(s) suspendido(s). Promedio por viaje: ' + ${fmt.numero(d.demanda.promedioPorViaje)} + '.'"/>
 <table>
   <tr><th>Origen</th><th>Destino</th><th class="n">Usuarios</th></tr>
-  <tr th:each="x : ${d.demanda.origenDestino}"><td th:text="${x.origen}"/><td th:text="${x.destino}"/><td class="n" th:text="${x.usuarios}"/></tr>
+  <tr th:each="x : ${d.demanda.origenDestino}"><td th:text="${fmt.texto(x.origen)}"/><td th:text="${fmt.texto(x.destino)}"/><td class="n" th:text="${x.usuarios}"/></tr>
 </table>
 
 <h2>5. Registro de combustible y consumo</h2>
@@ -109,8 +109,8 @@
 <h2>6. Estado y novedades de las embarcaciones</h2>
 <table>
   <tr><th>Embarcación</th><th>Estado</th><th>Suspendida en muelle</th><th class="n">Viajes</th><th class="n">Novedades mecánicas</th><th class="n">Mantenimientos</th></tr>
-  <tr th:each="e : ${d.embarcaciones}"><td th:text="${e.nombre}"/><td th:text="${e.estado}"/><td th:text="${e.suspendida ? 'Sí' : 'No'}"/>
-      <td class="n" th:text="${e.viajes}"/><td class="n" th:text="${e.novedadesMecanicas}"/><td class="n" th:text="${e.mantenimientos}"/></tr>
+  <tr th:each="e : ${d.embarcaciones}"><td th:text="${e.nombre}"/><td th:text="${fmt.texto(e.estado)}"/><td th:text="${e.suspendida ? 'Sí' : 'No'}"/>
+    <td class="n" th:text="${e.viajes}"/><td class="n" th:text="${e.novedadesMecanicas}"/><td class="n" th:text="${e.mantenimientos}"/></tr>
 </table>
 
 <h2>7. Mantenimientos preventivos y correctivos realizados</h2>
@@ -121,14 +121,14 @@
 <div class="vacio" th:if="${mantenimientos.filas.isEmpty()}">No se registraron mantenimientos en el mes.</div>
 
 <h2>8. Alertas o necesidades de mantenimiento identificadas</h2>
-<ul th:if="${!d.alertasMantenimiento.isEmpty()}"><li th:each="a : ${d.alertasMantenimiento}" th:text="${a}"/></ul>
+<ul th:if="${!d.alertasMantenimiento.isEmpty()}"><li th:each="a : ${d.alertasMantenimiento}" th:text="${fmt.texto(a)}"/></ul>
 <div class="vacio" th:if="${d.alertasMantenimiento.isEmpty()}">Sin alertas.</div>
 
 <h2>9. Estado y novedades de los embarcaderos y ayudas a la navegación</h2>
 <p th:text="${d.infraestructura.registrosDelMes} + ' registros en el mes · ' + ${d.infraestructura.abiertos} + ' casos abiertos a la fecha · ' + ${d.infraestructura.pendientesDeComunicar} + ' pendientes de comunicar al supervisor'"/>
 <table th:if="${!d.infraestructura.porTipo.isEmpty()}">
   <tr><th>Tipo de registro</th><th class="n">Cantidad</th></tr>
-  <tr th:each="t : ${d.infraestructura.porTipo}"><td th:text="${t.key}"/><td class="n" th:text="${t.value}"/></tr>
+  <tr th:each="t : ${d.infraestructura.porTipo}"><td th:text="${fmt.texto(t.key)}"/><td class="n" th:text="${t.value}"/></tr>
 </table>
 
 <h2>10. Relación del personal destinado a la operación</h2>
@@ -139,7 +139,7 @@
 
 <h2>11. Soportes de afiliación al Sistema de Seguridad Social</h2>
 <p th:text="${d.seguridadSocial.conPlanilla} + ' de ' + ${d.seguridadSocial.personalActivo} + ' personas con contrato activo tienen cargada la planilla PILA del mes.'"/>
-<div th:if="${!d.seguridadSocial.sinPlanilla.isEmpty()}">Sin planilla: <span th:text="${#strings.listJoin(d.seguridadSocial.sinPlanilla, '; ')}"/></div>
+<div th:if="${!d.seguridadSocial.sinPlanilla.isEmpty()}">Sin planilla: <span th:text="${fmt.texto(#strings.listJoin(d.seguridadSocial.sinPlanilla, '; '))}"/></div>
 
 <h2>12. Consolidado de las bitácoras de viaje</h2>
 <table th:if="${!bitacoras.filas.isEmpty()}">
