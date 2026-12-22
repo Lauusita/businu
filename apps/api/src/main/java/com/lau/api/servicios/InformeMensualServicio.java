@@ -180,11 +180,14 @@ public class InformeMensualServicio {
                           AND o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta) AS viajes,
                        (SELECT count(*) FROM operacion_condiciones_mecanicas c JOIN operaciones o ON o.id = c.operacion_id
                          WHERE o.embarcacion_id = e.id AND o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta) AS nov,
+                       (SELECT count(*) FROM operacion_condiciones_mecanicas c JOIN operaciones o ON o.id = c.operacion_id
+                         WHERE o.embarcacion_id = e.id AND o.fecha_hora_inicio < :hasta
+                           AND (c.estado = 'ABIERTA' OR c.fecha_resolucion >= :hasta)) AS pend,
                        (SELECT count(*) FROM mantenimientos m WHERE m.embarcacion_id = e.id
                           AND m.fecha_intervencion >= :desde AND m.fecha_intervencion < :hasta) AS mant
                 FROM embarcacion e ORDER BY e.nombre
                 """, p, (rs, i) -> new EstadoEmbarcacion(rs.getString("n"), rs.getString("est"), rs.getBoolean("susp"),
-                rs.getInt("viajes"), rs.getInt("nov"), rs.getInt("mant")));
+                rs.getInt("viajes"), rs.getInt("nov"), rs.getInt("mant"), rs.getInt("pend")));
     }
 
     /** Recomendaciones de los mantenimientos del mes, novedades graves y próximas intervenciones. */
@@ -198,6 +201,10 @@ public class InformeMensualServicio {
                   UNION ALL
                   SELECT o.fecha_hora_inicio, e.nombre || ' · novedad ' || c.severidad || ' en viaje: ' || c.condicion
                          || CASE WHEN c.detalle <> 'Sin detalle' THEN ' (' || c.detalle || ')' ELSE '' END
+                         || CASE WHEN c.estado = 'RESUELTA' AND c.fecha_resolucion < :hasta
+                                 THEN ' · resuelta por mantenimiento el '
+                                      || to_char(c.fecha_resolucion AT TIME ZONE 'America/Bogota', 'DD/MM/YYYY')
+                                 ELSE ' · pendiente de mantenimiento' END
                   FROM operacion_condiciones_mecanicas c JOIN operaciones o ON o.id = c.operacion_id
                   JOIN embarcacion e ON e.id = o.embarcacion_id
                   WHERE c.severidad IN ('ALTA', 'CRITICA') AND o.fecha_hora_inicio >= :desde AND o.fecha_hora_inicio < :hasta

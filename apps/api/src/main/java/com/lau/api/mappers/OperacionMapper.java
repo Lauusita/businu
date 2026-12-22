@@ -53,7 +53,7 @@ public class OperacionMapper {
                         .map(p -> new ParadaResponse(p.getEmbarcadero().getDescripcion(), p.getHoraLlegada(), p.getHoraSalida()))
                         .toList(),
                 o.sinNovedadesMecanicas(),
-                NovedadMecanicaDTO.desde(o.getCondicionesMecanicas()),
+                NovedadMecanicaDTO.deViaje(o.getCondicionesMecanicas()),
                 o.getNovedades(),
                 o.getObservaciones(),
                 o.getMotivoSuspension(),

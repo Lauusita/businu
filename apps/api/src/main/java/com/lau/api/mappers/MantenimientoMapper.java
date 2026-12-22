@@ -9,11 +9,19 @@ import com.lau.api.dto.combustible.AbastecimientoResponse.SoporteDTO;
 import com.lau.api.dto.comun.NovedadMecanicaDTO;
 import com.lau.api.dto.mantenimiento.CrearMantenimientoRequest;
 import com.lau.api.dto.mantenimiento.MantenimientoResponse;
+import com.lau.api.dto.mantenimiento.NovedadPendienteResponse;
+import com.lau.api.repositorio.OperacionRepositorio;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 public class MantenimientoMapper {
+
+    private final OperacionRepositorio operaciones;
+
+    public MantenimientoMapper(OperacionRepositorio operaciones) {
+        this.operaciones = operaciones;
+    }
 
     // ---- Request → dominio ----
 
@@ -67,6 +75,16 @@ public class MantenimientoMapper {
                 m.costoTotal(),
                 m.getSoportes().stream()
                         .map(a -> new SoporteDTO(a.getId(), a.getNombreOriginal(), a.getTamanoBytes(), a.getSha256()))
-                        .toList());
+                        .toList(),
+                novedadesResueltas(m));
+    }
+
+    /** Novedades de viajes que resolvió esta intervención. */
+    public List<NovedadPendienteResponse> novedadesResueltas(Mantenimiento m) {
+        return operaciones.conNovedadesResueltasPor(m.getId()).stream()
+                .flatMap(o -> o.getCondicionesMecanicas().stream()
+                        .filter(n -> n.getMantenimiento() != null && n.getMantenimiento().getId().equals(m.getId()))
+                        .map(n -> NovedadPendienteResponse.desde(o, n)))
+                .toList();
     }
 }

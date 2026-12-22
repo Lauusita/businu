@@ -1,6 +1,7 @@
 package com.lau.api.repositorio;
 
 import com.lau.api.dominio.Operacion;
+import com.lau.api.dominio.enums.operacion.EstadoNovedad;
 import com.lau.api.dominio.enums.operacion.EstadoOperacion;
 
 import java.time.Instant;
@@ -60,6 +61,24 @@ public interface OperacionRepositorio extends JpaRepository<Operacion, UUID>, Jp
     @Query("select count(o) from Operacion o where " + CON_NOVEDADES)
     long contarZarpesConNovedades(@Param("embarcacionId") UUID embarcacionId,
                                   @Param("suspendida") EstadoOperacion suspendida);
+
+    /** Viajes de la embarcación con novedades mecánicas en el estado indicado (las abiertas, para el mantenimiento). */
+    @Query("""
+            select distinct o from Operacion o join o.condicionesMecanicas n
+            where o.embarcacion.id = :embarcacionId and n.estado = :estado
+            order by o.fechaHoraInicio desc""")
+    List<Operacion> conNovedadesEn(@Param("embarcacionId") UUID embarcacionId,
+                                   @Param("estado") EstadoNovedad estado);
+
+    /** Viajes que contienen alguna de las novedades indicadas. */
+    @Query("select distinct o from Operacion o join o.condicionesMecanicas n where n.id in :ids")
+    List<Operacion> conNovedades(@Param("ids") Collection<UUID> ids);
+
+    /** Viajes con novedades resueltas por un mantenimiento. */
+    @Query("""
+            select distinct o from Operacion o join o.condicionesMecanicas n
+            where n.mantenimiento.id = :mantenimientoId order by o.fechaHoraInicio""")
+    List<Operacion> conNovedadesResueltasPor(@Param("mantenimientoId") UUID mantenimientoId);
 
     /** Totales de la bitácora de una embarcación para la hoja de vida. */
     interface TotalesZarpes {

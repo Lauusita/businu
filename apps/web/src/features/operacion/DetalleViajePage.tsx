@@ -14,7 +14,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Boton } from '../../components/ui/Boton'
 import { Selector } from '../../components/ui/Campo'
 import { Insignia } from '../../components/ui/Insignia'
-import { EstadoOperacionInsignia } from '../../components/ui/InsigniasEstado'
+import { EstadoNovedadInsignia, EstadoOperacionInsignia } from '../../components/ui/InsigniasEstado'
 import { Modal } from '../../components/ui/Modal'
 import { Dato, EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { useTripulacionDisponible } from '../../hooks/consultas'
@@ -237,9 +237,13 @@ export function DetalleViajePage() {
             <EncabezadoTarjeta titulo="Novedades del recorrido" icono={<TriangleAlert />} tono="advertencia"
               acciones={novedadesCount ? <Insignia tono="warn">{novedadesCount} registrada(s)</Insignia> : <Insignia tono="ok">Sin novedad</Insignia>} />
             {op.condicionesMecanicas.map((n, i) => (
-              <div key={i} className="rounded-[12px] bg-advertencia-suave px-3.5 py-3 text-[13px]">
-                <b>{n.condicion}</b> · {n.severidad.toLowerCase()}
+              <div key={n.id ?? i} className={`rounded-[12px] px-3.5 py-3 text-[13px] ${n.estado === 'RESUELTA' ? 'bg-exito-suave' : 'bg-advertencia-suave'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span><b>{n.condicion}</b> · {n.severidad.toLowerCase()}</span>
+                  <EstadoNovedadInsignia estado={n.estado} fechaResolucion={n.fechaResolucion} />
+                </div>
                 {n.detalle && <div className="text-texto-2">{n.detalle}</div>}
+                {n.estado === 'RESUELTA' && <div className="text-texto-2 text-[12px] mt-0.5">Reparada con el mantenimiento registrado en la hoja de vida de la embarcación.</div>}
               </div>
             ))}
             {novedadesTexto && <p className="m-0 text-[13px] whitespace-pre-line">{novedadesTexto}</p>}

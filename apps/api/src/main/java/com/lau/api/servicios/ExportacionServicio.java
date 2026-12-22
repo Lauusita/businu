@@ -248,7 +248,10 @@ public class ExportacionServicio {
             FROM (
                 SELECT o.fecha_hora_inicio AS f, 'Bitácora: novedad mecánica' AS origen, CAST(e.nombre AS varchar) AS lugar,
                        CAST(c.condicion AS varchar) AS categoria, CAST(c.severidad AS varchar) AS severidad,
-                       c.detalle AS detalle, CAST(o.estado AS varchar) AS estado
+                       c.detalle AS detalle,
+                       CASE WHEN c.estado = 'RESUELTA'
+                            THEN 'Resuelta el ' || to_char(c.fecha_resolucion AT TIME ZONE :zona, 'DD/MM/YYYY') || ' por mantenimiento'
+                            ELSE 'Abierta' END AS estado
                 FROM operacion_condiciones_mecanicas c JOIN operaciones o ON o.id = c.operacion_id
                 JOIN embarcacion e ON e.id = o.embarcacion_id
                 UNION ALL

@@ -6,6 +6,8 @@ import com.lau.api.dto.personal.PersonalAuth;
 import com.lau.api.servicios.MantenimientoServicio;
 import jakarta.validation.Valid;
 import java.net.URI;
+import com.lau.api.dto.mantenimiento.NovedadPendienteResponse;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,6 +31,13 @@ public class MantenimientoControlador {
                                                            @AuthenticationPrincipal PersonalAuth auth) {
         MantenimientoResponse creado = servicio.registrar(request, auth.id());
         return ResponseEntity.created(URI.create("/mantenimientos/" + creado.id())).body(creado);
+    }
+
+    /** Novedades mecánicas abiertas de los viajes de una embarcación, para resolverlas con un mantenimiento. */
+    @GetMapping("/novedades-abiertas")
+    @PreAuthorize("hasAnyRole('SUPERVISOR','OPERADOR_EMBARCACION')")
+    public List<NovedadPendienteResponse> novedadesAbiertas(@RequestParam UUID embarcacionId) {
+        return servicio.novedadesAbiertas(embarcacionId);
     }
 
     @GetMapping("/{id}")

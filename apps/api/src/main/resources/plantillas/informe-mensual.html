@@ -108,9 +108,9 @@
 
 <h2>6. Estado y novedades de las embarcaciones</h2>
 <table>
-  <tr><th>Embarcación</th><th>Estado</th><th>Suspendida en muelle</th><th class="n">Viajes</th><th class="n">Novedades mecánicas</th><th class="n">Mantenimientos</th></tr>
+  <tr><th>Embarcación</th><th>Estado</th><th>Suspendida en muelle</th><th class="n">Viajes</th><th class="n">Novedades mecánicas</th><th class="n">Novedades pendientes al cierre</th><th class="n">Mantenimientos</th></tr>
   <tr th:each="e : ${d.embarcaciones}"><td th:text="${e.nombre}"/><td th:text="${fmt.texto(e.estado)}"/><td th:text="${e.suspendida ? 'Sí' : 'No'}"/>
-    <td class="n" th:text="${e.viajes}"/><td class="n" th:text="${e.novedadesMecanicas}"/><td class="n" th:text="${e.mantenimientos}"/></tr>
+    <td class="n" th:text="${e.viajes}"/><td class="n" th:text="${e.novedadesMecanicas}"/><td class="n" th:text="${e.novedadesPendientes != null ? e.novedadesPendientes : '—'}"/><td class="n" th:text="${e.mantenimientos}"/></tr>
 </table>
 
 <h2>7. Mantenimientos preventivos y correctivos realizados</h2>

@@ -8,7 +8,7 @@ import type {
   AgrupacionSerie, AspectoAfectado, CausaSuspension, ColorLuz, ComponenteInfraestructura, CondicionClimatica,
   ConjuntoExportacion, Embarcaciones, Embarcaderos, EntidadCompetente, EstadoActivo, EstadoEmbarcacion, EstadoEnvio,
   EstadoInforme, EstadoNave, EstadoOperacion, EstadoPqrs, EstadoSeguimiento, EstructuraAyuda, FranjaHoraria,
-  FuncionMarca, GrupoEtario, MotivoViaje, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
+  CondicionMecanica, EstadoNovedad, FuncionMarca, GrupoEtario, MotivoViaje, MedioComunicacion, NivelRio, RepuestoInsumo, Rol, Severidad, SistemaIntervenido, Sexo,
   TipoCombustible, TipoDiscapacidad, TipoDocumentoPersonal, TipoIdentificacion, TipoMantenimiento, TipoPqrs, TipoRecomendacion,
   TipoReferenciaFalla, TipoRegistroInfraestructura, TipoVinculacion,
 } from './enums'
@@ -90,6 +90,27 @@ export interface NovedadMecanicaDTO {
   condicion: string
   severidad: Severidad
   detalle?: string | null
+  /** Solo en respuestas de un viaje: id y seguimiento de la novedad. */
+  id?: UUID
+  estado?: EstadoNovedad
+  fechaResolucion?: Instant
+  mantenimientoId?: UUID
+}
+/** Novedad mecánica de un viaje vista desde el mantenimiento (GET /mantenimientos/novedades-abiertas). */
+export interface NovedadPendiente {
+  id: UUID
+  operacionId: UUID
+  codigoViaje: string
+  fechaViaje: Instant
+  condicion: CondicionMecanica
+  condicionDescripcion: string
+  severidad: Severidad
+  detalle: string
+  /** Sistema que suele intervenirse para resolverla. */
+  sistema: SistemaIntervenido
+  estado: EstadoNovedad
+  fechaResolucion?: Instant
+  mantenimientoId?: UUID
 }
 export interface Soporte { id: UUID; nombreOriginal: string; tamanoBytes: number; sha256: string }
 
@@ -141,6 +162,8 @@ export interface MantenimientoResponse {
   costoRepuestos?: number
   costoTotal?: number
   soportes: Soporte[]
+  /** Novedades de viajes que resolvió esta intervención. */
+  novedadesResueltas?: NovedadPendiente[]
 }
 export interface CrearMantenimientoRequest {
   embarcacionId: UUID
@@ -158,6 +181,8 @@ export interface CrearMantenimientoRequest {
   proximaIntervencion?: Instant | null
   condicionProximaIntervencion?: string | null
   soporteIds?: UUID[]
+  /** Ids de novedades abiertas de viajes que esta intervención resuelve. */
+  novedadesResueltas?: UUID[]
 }
 export interface HojaDeVidaResponse {
   embarcacion: EmbarcacionResponse

@@ -97,11 +97,11 @@ public class Operacion extends BaseEntity {
     @Column(name = "cargue_combustible", nullable = false)
     private boolean cargueCombustible;
 
-    /** Novedades mecánicas del viaje. Vacía = sin novedad. */
+    /** Novedades mecánicas del viaje, cada una abierta o resuelta por un mantenimiento. Vacía = sin novedad. */
     @NotAudited   // R5: Envers no soporta bien listas de embebidos; el cambio queda como revisión del registro dueño
     @ElementCollection
     @CollectionTable(name = "operacion_condiciones_mecanicas", joinColumns = @JoinColumn(name = "operacion_id"))
-    private List<NovedadMecanica> condicionesMecanicas = new ArrayList<>();
+    private List<NovedadViaje> condicionesMecanicas = new ArrayList<>();
 
     @Column(name = "justificacion_verificacion", nullable = false, columnDefinition = "text")
     private String justificacionVerificacion = NO_APLICA;
@@ -241,8 +241,7 @@ public class Operacion extends BaseEntity {
         this.condicionClimatica = clima;
         this.nivelRio = nivelRio;
         this.estado = EstadoOperacion.EN_CURSO;
-        this.condicionesMecanicas.clear();
-        this.condicionesMecanicas.addAll(NovedadMecanica.validar(condicionesMecanicas));
+        reemplazarNovedades(condicionesMecanicas);
         this.paradas.clear();
         this.paradas.add(new Parada(embarcaderoOrigen, null, inicio));
     }
@@ -286,12 +285,47 @@ public class Operacion extends BaseEntity {
     /** Reemplaza las novedades mecánicas reportadas. Lista vacía = sin novedad. */
     public void registrarCondicionesMecanicas(List<NovedadMecanica> novedades) {
         exigirEnCurso();
-        List<NovedadMecanica> nuevas = NovedadMecanica.validar(novedades);
+        reemplazarNovedades(novedades);
+    }
+
+    /**
+     * Las novedades que se vuelven a reportar conservan su id y su estado (solo cambian severidad y
+     * detalle); las que no vienen se quitan y las nuevas quedan abiertas.
+     */
+    private void reemplazarNovedades(List<NovedadMecanica> novedades) {
+        List<NovedadViaje> anteriores = new ArrayList<>(condicionesMecanicas);
+        List<NovedadViaje> nuevas = new ArrayList<>();
+        for (NovedadMecanica n : NovedadMecanica.validar(novedades)) {
+            NovedadViaje previa = anteriores.stream().filter(a -> a.esLaMisma(n)).findFirst().orElse(null);
+            if (previa != null) {
+                anteriores.remove(previa);
+                previa.actualizar(n);
+                nuevas.add(previa);
+            } else {
+                nuevas.add(new NovedadViaje(n));
+            }
+        }
         this.condicionesMecanicas.clear();
         this.condicionesMecanicas.addAll(nuevas);
     }
 
-    public List<NovedadMecanica> getCondicionesMecanicas() {
+    /**
+     * Marca como resueltas por el mantenimiento las novedades indicadas de este viaje. El mantenimiento
+     * debe ser de la misma embarcación y posterior al zarpe en que se reportó la novedad.
+     */
+    public void resolverNovedades(Collection<UUID> ids, Mantenimiento m) {
+        if (!embarcacion.getId().equals(m.getEmbarcacion().getId())) {
+            throw new BusinessException("La novedad del viaje " + codigo() + " es de otra embarcación");
+        }
+        if (m.getFechaIntervencion().isBefore(fechaHoraInicio)) {
+            throw new BusinessException("La intervención no puede ser anterior al viaje " + codigo()
+                    + " en que se reportó la novedad");
+        }
+        condicionesMecanicas.stream().filter(n -> ids.contains(n.getId()))
+                .forEach(n -> n.resolver(m, m.getFechaIntervencion()));
+    }
+
+    public List<NovedadViaje> getCondicionesMecanicas() {
         return Collections.unmodifiableList(condicionesMecanicas);
     }
 

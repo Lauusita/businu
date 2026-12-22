@@ -13,7 +13,7 @@ import { Tabla } from '../../components/tables/Tabla'
 import { Alerta } from '../../components/ui/Alerta'
 import { Boton } from '../../components/ui/Boton'
 import { Insignia } from '../../components/ui/Insignia'
-import { EstadoEmbarcacionInsignia, EstadoOperacionInsignia, SeveridadInsignia } from '../../components/ui/InsigniasEstado'
+import { EstadoEmbarcacionInsignia, EstadoNovedadInsignia, EstadoOperacionInsignia, SeveridadInsignia } from '../../components/ui/InsigniasEstado'
 import { Pestanas } from '../../components/ui/Selecciones'
 import { Dato, EncabezadoTarjeta, Tarjeta } from '../../components/ui/Tarjeta'
 import { useHojaDeVida, useMotores } from '../../hooks/consultas'
@@ -189,7 +189,7 @@ function Resumen({ h, vigente }: { h: HojaDeVidaResponse; vigente?: SuspensionRe
           <EncabezadoTarjeta titulo="Novedades mecánicas" icono={<ShieldCheck />} />
           {!novedades.length ? <p className="m-0 text-[13px] text-texto-2">Sin novedades mecánicas en mantenimientos ni en zarpes.</p> : (
             <ul className="m-0 p-0 list-none flex flex-col gap-2 text-[13px]">
-              {novedades.slice(0, 6).map((n, i) => <li key={i}><b>{n.condicion}</b> · {n.severidad.toLowerCase()} · {fecha(n.fecha)} <span className="text-texto-2">· {n.origen}</span></li>)}
+              {novedades.slice(0, 6).map((n, i) => <li key={i} className="flex flex-wrap items-center gap-1.5"><span><b>{n.condicion}</b> · {n.severidad.toLowerCase()} · {fecha(n.fecha)} <span className="text-texto-2">· {n.origen}</span></span><EstadoNovedadInsignia estado={n.estado} fechaResolucion={n.fechaResolucion} /></li>)}
             </ul>
           )}
         </Tarjeta>
@@ -252,7 +252,7 @@ function ZarpeConNovedad({ z, onAbrir }: { z: NovedadZarpe; onAbrir: () => void 
         <div><b>Verificación no conforme:</b> {z.verificacionNoConforme.join(', ')}{z.justificacionVerificacion && <span className="text-texto-2"> · {z.justificacionVerificacion}</span>}</div>
       )}
       {z.condicionesMecanicas.map((n, i) => (
-        <div key={i} className="flex flex-wrap items-center gap-1.5"><SeveridadInsignia severidad={n.severidad} /><b>{n.condicion}</b>{n.detalle && <span className="text-texto-2">· {n.detalle}</span>}</div>
+        <div key={n.id ?? i} className="flex flex-wrap items-center gap-1.5"><SeveridadInsignia severidad={n.severidad} /><b>{n.condicion}</b>{n.detalle && <span className="text-texto-2">· {n.detalle}</span>}<EstadoNovedadInsignia estado={n.estado} fechaResolucion={n.fechaResolucion} /></div>
       ))}
       {z.novedades && <p className="m-0 whitespace-pre-line"><b>Novedades:</b> {z.novedades}</p>}
       {z.causaSuspension && <div className="text-error"><b>Suspendido:</b> {z.causaSuspension}{z.detalleSuspension && ` · ${z.detalleSuspension}`}</div>}
@@ -310,6 +310,12 @@ function Mantenimientos({ lista, titulo = 'Historial de mantenimiento preventivo
                   {fecha(m.fechaIntervencion)}{m.responsable && ` · Responsable: ${m.responsable}`}{m.ejecutadoPor && ` · Ejecutó: ${m.ejecutadoPor}`}
                   {m.costoTotal !== undefined && ` · ${pesos(m.costoTotal)}`}
                 </div>
+                {!!m.novedadesResueltas?.length && (
+                  <div className="text-[12.5px] mt-1.5 rounded-lg bg-exito-suave px-2.5 py-1.5">
+                    <b className="text-exito">Resolvió {m.novedadesResueltas.length} novedad(es) de viaje:</b>{' '}
+                    {m.novedadesResueltas.map((n) => `${n.condicionDescripcion} (viaje ${n.codigoViaje})`).join('; ')}
+                  </div>
+                )}
                 {!!m.soportes.length && (
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
                     {m.soportes.map((s) => <span key={s.id} className="inline-flex items-center gap-1 text-[12px] bg-fondo rounded-lg px-2 py-1"><FileText className="size-3.5 text-azul" />{s.nombreOriginal} · {bytes(s.tamanoBytes)}</span>)}
