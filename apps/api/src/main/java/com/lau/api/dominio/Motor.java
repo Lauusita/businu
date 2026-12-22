@@ -73,10 +73,10 @@ public class Motor extends BaseEntity {
      * cuando exista la bitácora (4.1), cada viaje la actualizará.
      */
     public void registrarLectura(BigDecimal lectura) {
-        if (lectura.compareTo(horometroActual) < 0) {
-            throw new BusinessException("La lectura del horómetro (" + lectura
-                    + ") no puede ser menor que la actual (" + horometroActual + ") del " + nombre().toLowerCase());
-        }
+//        if (lectura.compareTo(horometroActual) < 0) {
+//            throw new BusinessException("La lectura del horómetro (" + lectura
+//                    + ") no puede ser menor que la actual (" + horometroActual + ") del " + nombre().toLowerCase());
+//        }
         this.horometroActual = lectura;
     }
 

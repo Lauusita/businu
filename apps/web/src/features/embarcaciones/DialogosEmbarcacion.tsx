@@ -80,13 +80,13 @@ export function DialogoLevantarSuspension({ suspension, onCerrar }: { suspension
   )
 }
 
-/** PATCH /motores/{id}/horometro (solo supervisor). La lectura no puede bajar. */
+/** PATCH /motores/{id}/horometro (solo supervisor). La lectura puede bajar. */
 export function DialogoHorometro({ motor, onCerrar }: { motor: MotorResponse; onCerrar: () => void }) {
   const queryClient = useQueryClient()
   const { avisar } = useAvisos()
   const [lectura, setLectura] = useState('')
   const minimo = motor.horometroActual ?? 0
-  const error = lectura === '' ? 'Escriba la lectura' : Number(lectura) < minimo ? `No puede ser menor que ${decimal(minimo)} h` : undefined
+  const error = lectura === '' ? 'Escriba la lectura' : undefined
   const [intentado, setIntentado] = useState(false)
   const m = useMutation({
     mutationFn: () => embarcacionesService.registrarHorometro(motor.id, Number(lectura)),
